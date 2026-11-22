@@ -1,0 +1,758 @@
+/* ───────────────────────────────────────────────────────────
+   Mapventure – Design System & Professional UI
+   Crafted following Emil Kowalski's Design-Engineering Principles
+   and Modern Web Platform Best Practices
+   ─────────────────────────────────────────────────────────── */
+
+:root {
+  /* Color Palette */
+  --bg: #f8fafc;
+  --card: #ffffff;
+  --card-subtle: #f1f5f9;
+  --ink: #0f172a;
+  --mut: #64748b;
+  --mut-light: #94a3b8;
+  --line: #e2e8f0;
+  --line-focus: #cbd5e1;
+
+  /* Brand Accents */
+  --acc: #0d9488;          /* Modern Emerald Teal */
+  --acc-hover: #0f766e;
+  --acc-subtle: rgba(13, 148, 136, 0.08);
+  --acc-border: rgba(13, 148, 136, 0.25);
+  --acc2: #ea580c;         /* Sunset Coral */
+  --acc2-subtle: rgba(234, 88, 12, 0.08);
+
+  /* Motion & Physics */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --dur-press: 160ms;
+  --dur-hover: 180ms;
+  --dur-enter: 240ms;
+
+  /* Elevation */
+  --shadow-sm: 0 1px 2px 0 rgba(15, 23, 42, 0.05);
+  --shadow-card: 0 4px 20px -2px rgba(15, 23, 42, 0.06), 0 2px 6px -1px rgba(15, 23, 42, 0.04);
+  --shadow-float: 0 10px 25px -5px rgba(15, 23, 42, 0.1), 0 8px 10px -6px rgba(15, 23, 42, 0.06);
+
+  /* Geometry */
+  --radius-lg: 16px;
+  --radius-md: 12px;
+  --radius-sm: 8px;
+  --radius-pill: 9999px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #090e17;
+    --card: #121b2d;
+    --card-subtle: #19243a;
+    --ink: #f1f5f9;
+    --mut: #94a3b8;
+    --mut-light: #64748b;
+    --line: #1e2d44;
+    --line-focus: #2d4263;
+
+    --acc: #2dd4bf;
+    --acc-hover: #14b8a6;
+    --acc-subtle: rgba(45, 212, 191, 0.12);
+    --acc-border: rgba(45, 212, 191, 0.3);
+    --acc2: #fb923c;
+    --acc2-subtle: rgba(251, 146, 60, 0.12);
+
+    --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.3);
+    --shadow-card: 0 4px 20px -2px rgba(0, 0, 0, 0.35), 0 2px 6px -1px rgba(0, 0, 0, 0.2);
+    --shadow-float: 0 12px 30px -5px rgba(0, 0, 0, 0.5);
+  }
+}
+
+/* ── Reset & Typography ── */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background-color: var(--bg);
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  line-height: 1.5;
+}
+
+.wrap {
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 24px 20px 48px;
+}
+
+/* ── App Header ── */
+.app-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+
+.brand-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.brand-icon {
+  font-size: 1.8rem;
+  line-height: 1;
+}
+
+h1 {
+  margin: 0;
+  font-size: 1.85rem;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  color: var(--ink);
+}
+
+.accent {
+  color: var(--acc);
+}
+
+.sub {
+  color: var(--mut);
+  margin: 4px 0 0;
+  font-size: 0.95rem;
+  max-width: 600px;
+}
+
+/* ── Controls & Search Toolbar ── */
+.bar {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+.search-input-wrap {
+  position: relative;
+  flex: 2;
+  min-width: 240px;
+}
+
+.search-icon-prefix {
+  position: absolute;
+  left: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--mut-light);
+  font-size: 0.95rem;
+  pointer-events: none;
+}
+
+input,
+select,
+button {
+  font: inherit;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
+  border-radius: var(--radius-md);
+  padding: 10px 14px;
+  outline: none;
+}
+
+.search-input-wrap input {
+  width: 100%;
+  padding-left: 38px;
+  font-size: 0.95rem;
+  transition: border-color var(--dur-hover) ease, box-shadow var(--dur-hover) ease;
+}
+
+.search-input-wrap input:focus,
+select:focus {
+  border-color: var(--acc);
+  box-shadow: 0 0 0 3px var(--acc-subtle);
+}
+
+.bar select {
+  flex: 1;
+  min-width: 180px;
+  cursor: pointer;
+}
+
+/* ── Interactive Buttons (Emil Kowalski Physics) ── */
+button {
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-weight: 500;
+  box-shadow: var(--shadow-sm);
+  transition: transform var(--dur-press) var(--ease-out),
+              background-color var(--dur-hover) ease,
+              border-color var(--dur-hover) ease,
+              box-shadow var(--dur-hover) ease;
+}
+
+button:active {
+  transform: scale(0.97);
+}
+
+button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  transform: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  button:hover {
+    border-color: var(--line-focus);
+    background-color: var(--card-subtle);
+  }
+}
+
+.pri {
+  background: var(--acc);
+  color: #ffffff;
+  border-color: var(--acc);
+  font-weight: 600;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .pri:hover {
+    background: var(--acc-hover);
+    border-color: var(--acc-hover);
+    box-shadow: 0 4px 12px rgba(13, 148, 136, 0.25);
+  }
+}
+
+/* ── Elevated Map Card ── */
+.card {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  padding: 16px;
+  box-shadow: var(--shadow-card);
+}
+
+.map-container {
+  width: 100%;
+  height: clamp(340px, 54vw, 560px);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  cursor: crosshair;
+  position: relative;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.map-placeholder {
+  width: 100%;
+  height: clamp(340px, 54vw, 560px);
+  border-radius: var(--radius-md);
+  background: var(--card-subtle);
+  display: grid;
+  place-items: center;
+  color: var(--mut);
+  font-weight: 500;
+}
+
+/* ── Modern Map Markers ── */
+.city-marker {
+  width: 16px;
+  height: 16px;
+  background: var(--acc);
+  border: 3px solid #ffffff;
+  border-radius: 50%;
+  cursor: pointer;
+  position: relative;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+  transition: transform var(--dur-press) var(--ease-out), background-color var(--dur-hover) ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .city-marker:hover {
+    transform: scale(1.35);
+    background: var(--acc2);
+  }
+}
+
+.city-label {
+  position: absolute;
+  left: 22px;
+  top: 50%;
+  transform: translateY(-50%);
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink);
+  background: rgba(255, 255, 255, 0.9);
+  padding: 2px 6px;
+  border-radius: 4px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15);
+  pointer-events: none;
+}
+
+@media (prefers-color-scheme: dark) {
+  .city-label {
+    background: rgba(18, 27, 45, 0.92);
+    color: #ffffff;
+  }
+}
+
+.map-pin {
+  width: 30px;
+  height: 30px;
+  background: var(--acc2);
+  border: 2.5px solid #ffffff;
+  border-radius: 50% 50% 50% 0;
+  transform: rotate(-45deg);
+  box-shadow: 0 4px 12px rgba(234, 88, 12, 0.4);
+  cursor: pointer;
+  animation: pin-drop 280ms var(--ease-out);
+}
+
+@keyframes pin-drop {
+  from {
+    opacity: 0;
+    transform: rotate(-45deg) scale(0.85);
+  }
+  to {
+    opacity: 1;
+    transform: rotate(-45deg) scale(1);
+  }
+}
+
+/* ── Floating Map Action Bar ── */
+.map-bottom-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.zoom-controls {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.zoom-btn {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  font-size: 1.1rem;
+}
+
+.hint {
+  color: var(--mut);
+  font-size: 0.88rem;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* ── Result Card ── */
+.res {
+  margin-top: 20px;
+  border: 1px solid var(--line);
+}
+
+.res-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.res-header h2 {
+  margin: 6px 0 0;
+  font-size: 1.6rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--acc-subtle);
+  color: var(--acc);
+  border: 1px solid var(--acc-border);
+  border-radius: var(--radius-pill);
+  padding: 3px 12px;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+/* Staggered entrance animation */
+.res > * {
+  transition: opacity var(--dur-enter) var(--ease-out), transform var(--dur-enter) var(--ease-out);
+}
+.res > :nth-child(2) { transition-delay: 40ms; }
+.res > :nth-child(3) { transition-delay: 80ms; }
+.res > :nth-child(4) { transition-delay: 130ms; }
+.res > :nth-child(5) { transition-delay: 180ms; }
+
+@starting-style {
+  .res > * {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  @starting-style {
+    .res > * {
+      transform: none;
+    }
+  }
+}
+
+/* ── Meteorological Live Weather Widget ── */
+.weather-card {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 16px;
+  background: var(--card-subtle);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+  transition: transform var(--dur-hover) var(--ease-out);
+}
+
+.weather-emoji {
+  font-size: 1.75rem;
+  line-height: 1;
+}
+
+.weather-temp {
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: var(--ink);
+  line-height: 1.1;
+}
+
+.weather-condition {
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--mut);
+}
+
+.weather-details {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  font-size: 0.8rem;
+  color: var(--mut);
+  border-left: 1px solid var(--line);
+  padding-left: 12px;
+}
+
+.weather-live-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #10b981;
+  font-weight: 700;
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.weather-pulse {
+  width: 6px;
+  height: 6px;
+  background: #10b981;
+  border-radius: 50%;
+  animation: live-pulse 2s infinite;
+}
+
+@keyframes live-pulse {
+  0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); }
+  70% { transform: scale(1); box-shadow: 0 0 0 6px rgba(16, 185, 129, 0); }
+  100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+}
+
+/* ── Hero Place Image ── */
+.hero {
+  position: relative;
+  margin: 14px 0;
+  height: clamp(180px, 32vw, 260px);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  box-shadow: var(--shadow-sm);
+}
+
+.hero img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.hero figcaption {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 36px 18px 14px;
+  color: #ffffff;
+  font-size: 1.1rem;
+  font-weight: 700;
+  background: linear-gradient(transparent, rgba(15, 23, 42, 0.85));
+}
+
+.hero figcaption small {
+  display: block;
+  font-weight: 400;
+  opacity: 0.8;
+  font-size: 0.8rem;
+}
+
+.hero .big {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 4.5rem;
+}
+
+.star {
+  border-left: 4px solid var(--acc2);
+  padding: 10px 16px;
+  margin: 16px 0;
+  background: var(--acc2-subtle);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  font-size: 0.95rem;
+}
+
+/* ── 3-Column Recommendations ── */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 16px;
+  margin-top: 14px;
+}
+
+.col-card {
+  background: var(--card-subtle);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  padding: 14px 16px;
+}
+
+.col-card h3 {
+  margin: 0 0 12px;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--acc);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.col-card ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.it {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.it:last-child {
+  margin-bottom: 0;
+}
+
+.th {
+  flex: 0 0 52px;
+  width: 52px;
+  height: 52px;
+  border-radius: var(--radius-sm);
+  object-fit: cover;
+  display: grid;
+  place-items: center;
+  font-size: 1.3rem;
+  background: var(--card);
+  border: 1px solid var(--line);
+}
+
+.grid small {
+  color: var(--mut);
+  display: block;
+  font-size: 0.82rem;
+}
+
+.col-card li:not(.it) {
+  padding: 6px 0;
+  border-bottom: 1px dashed var(--line);
+  font-size: 0.9rem;
+}
+
+.col-card li:not(.it):last-child {
+  border-bottom: none;
+}
+
+/* ── Chips for Distant Locations ── */
+.chips {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+
+.chips button {
+  background: var(--card);
+  border: 1px solid var(--line);
+  padding: 8px 14px;
+  border-radius: var(--radius-pill);
+  font-size: 0.88rem;
+}
+
+/* ── Snap & My Day Social Story Feed ── */
+.snap-section {
+  margin-top: 20px;
+  padding: 18px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+}
+
+.myday-section {
+  margin-top: 20px;
+}
+
+.dh {
+  margin: 0 0 10px;
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.strip {
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  padding: 6px 2px 12px;
+  scroll-snap-type: x proximity;
+  -webkit-overflow-scrolling: touch;
+}
+
+.sn {
+  flex: 0 0 104px;
+  scroll-snap-align: start;
+  border: 0;
+  padding: 0;
+  background: none;
+  text-align: left;
+  font-size: 0.78rem;
+  color: var(--mut);
+  cursor: pointer;
+  box-shadow: none;
+}
+
+.sn img {
+  width: 104px;
+  height: 140px;
+  object-fit: cover;
+  border-radius: var(--radius-md);
+  display: block;
+  border: 2.5px solid var(--acc2);
+  margin-bottom: 6px;
+  box-shadow: var(--shadow-sm);
+  transition: transform var(--dur-press) var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .sn:hover img {
+    transform: translateY(-2px);
+  }
+}
+
+.sn b {
+  display: block;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 600;
+}
+
+/* ── Modern Dialogs with Backdrop Blur ── */
+dialog:modal {
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--card);
+  color: var(--ink);
+  padding: 24px;
+  width: min(92vw, 440px);
+  box-shadow: var(--shadow-float);
+  overscroll-behavior: contain;
+  transition: opacity 200ms var(--ease-out), transform 200ms var(--ease-out);
+}
+
+dialog::backdrop {
+  background-color: rgba(15, 23, 42, 0.65);
+  backdrop-filter: blur(6px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+.dialog-preview {
+  width: 100%;
+  max-height: 48vh;
+  object-fit: cover;
+  border-radius: var(--radius-md);
+  background: var(--bg);
+  display: block;
+}
+
+dialog label {
+  display: block;
+  margin-top: 14px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--mut);
+}
+
+dialog select,
+dialog input {
+  width: 100%;
+  margin-top: 6px;
+}
+
+.row {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+  margin-top: 18px;
+}
+
+@starting-style {
+  dialog:modal[open] {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+.note {
+  color: var(--mut-light);
+  font-size: 0.82rem;
+  margin-top: 24px;
+  text-align: center;
+}
