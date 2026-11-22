@@ -1,4 +1,4 @@
-<<<<<<< HEAD
+
 # MapVenture
 =======
 # 🌍 Mapventure – Discover Your Next Journey
