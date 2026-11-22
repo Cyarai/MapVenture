@@ -6,7 +6,6 @@ import type { City, Snap } from '@/lib/types';
 const STORAGE_KEY = 'mapventure_snaps';
 const MAX_SNAPS = 30;
 
-/* ── Storage helpers ── */
 function loadSnaps(): Snap[] {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -19,12 +18,9 @@ function loadSnaps(): Snap[] {
 function saveSnaps(snaps: Snap[]) {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(snaps.slice(0, MAX_SNAPS)));
-  } catch {
-    /* storage full – silently ignore */
-  }
+  } catch {}
 }
 
-/* ── Image compression ── */
 async function compressImage(file: File): Promise<string> {
   const bitmap = await createImageBitmap(file);
   const scale = Math.min(1, 1080 / Math.max(bitmap.width, bitmap.height));
@@ -36,7 +32,6 @@ async function compressImage(file: File): Promise<string> {
   return canvas.toDataURL('image/jpeg', 0.82);
 }
 
-/* ── Time formatting ── */
 function timeAgo(ts: number): string {
   const mins = Math.round((Date.now() - ts) / 60000);
   if (mins < 1) return 'just now';
@@ -45,7 +40,6 @@ function timeAgo(ts: number): string {
   return `${Math.round(mins / 1440)}d ago`;
 }
 
-/* ── Component ── */
 interface Props {
   currentCity?: City;
 }
@@ -62,12 +56,10 @@ export default function SnapFeed({ currentCity }: Props) {
   const shareRef = useRef<HTMLDialogElement>(null);
   const viewRef = useRef<HTMLDialogElement>(null);
 
-  /* Load snaps from localStorage after hydration */
   useEffect(() => {
     setSnaps(loadSnaps());
   }, []);
 
-  /* Dialog open/close */
   useEffect(() => {
     if (showShare) shareRef.current?.showModal();
     else shareRef.current?.close();
@@ -78,7 +70,6 @@ export default function SnapFeed({ currentCity }: Props) {
     else viewRef.current?.close();
   }, [viewing]);
 
-  /* Handle file pick */
   const handleFile = useCallback(
     async (e: React.ChangeEvent<HTMLInputElement>) => {
       const file = e.target.files?.[0];
@@ -92,14 +83,11 @@ export default function SnapFeed({ currentCity }: Props) {
           currentCity?.landmarks[0]?.name || currentCity?.name || ''
         );
         setShowShare(true);
-      } catch {
-        /* ignore unreadable file */
-      }
+      } catch {}
     },
     [currentCity]
   );
 
-  /* Share snap */
   const handleShare = useCallback(() => {
     if (!preview || !currentCity) return;
     const snap: Snap = {
@@ -116,7 +104,6 @@ export default function SnapFeed({ currentCity }: Props) {
     setShowShare(false);
   }, [preview, currentCity, selectedPlace, caption, snaps]);
 
-  /* Delete snap */
   const handleDelete = useCallback(
     (snap: Snap) => {
       const updated = snaps.filter((s) => s.id !== snap.id);
@@ -127,7 +114,6 @@ export default function SnapFeed({ currentCity }: Props) {
     [snaps]
   );
 
-  /* Derived */
   const citySnaps = currentCity
     ? snaps.filter((s) => s.cityName === currentCity.name)
     : [];
@@ -156,7 +142,6 @@ export default function SnapFeed({ currentCity }: Props) {
 
   return (
     <>
-      {/* Per-city snap section */}
       {currentCity && (
         <div className="snap-section">
           <button
@@ -192,7 +177,6 @@ export default function SnapFeed({ currentCity }: Props) {
         </div>
       )}
 
-      {/* Global My Day feed */}
       {snaps.length > 0 && (
         <div className="myday-section">
           <h3 className="dh">📸 My Day – recent snaps</h3>
@@ -216,7 +200,6 @@ export default function SnapFeed({ currentCity }: Props) {
         </div>
       )}
 
-      {/* Hidden file input */}
       <input
         ref={fileRef}
         type="file"
@@ -226,7 +209,6 @@ export default function SnapFeed({ currentCity }: Props) {
         onChange={handleFile}
       />
 
-      {/* Share dialog */}
       <dialog
         ref={shareRef}
         {...({ closedby: 'any' } as any)}
@@ -272,7 +254,6 @@ export default function SnapFeed({ currentCity }: Props) {
         </div>
       </dialog>
 
-      {/* View dialog */}
       <dialog
         ref={viewRef}
         {...({ closedby: 'any' } as any)}
@@ -301,4 +282,3 @@ export default function SnapFeed({ currentCity }: Props) {
     </>
   );
 }
-

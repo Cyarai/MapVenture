@@ -1,8 +1,3 @@
-/**
- * Geocode a place name using Nominatim (OpenStreetMap).
- * Respects the 1-request-per-second rate limit.
- * Only call on explicit search, never keystroke-by-keystroke.
- */
 let lastCall = 0;
 
 export async function geocode(query: string): Promise<{
@@ -10,10 +5,9 @@ export async function geocode(query: string): Promise<{
   lng: number;
   displayName: string;
 } | null> {
-  // Enforce 1 req / sec rate limit
   const now = Date.now();
   const wait = Math.max(0, 1100 - (now - lastCall));
-  if (wait > 0) await new Promise(r => setTimeout(r, wait));
+  if (wait > 0) await new Promise((r) => setTimeout(r, wait));
   lastCall = Date.now();
 
   try {
@@ -45,4 +39,3 @@ export async function geocode(query: string): Promise<{
     return null;
   }
 }
-

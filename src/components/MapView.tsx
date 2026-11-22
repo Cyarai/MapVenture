@@ -4,7 +4,6 @@ import { useEffect, useRef } from 'react';
 import maplibregl from 'maplibre-gl';
 import type { City } from '@/lib/types';
 
-/* ── Public imperative handle ── */
 export interface MapViewHandle {
   flyTo(lng: number, lat: number, zoom?: number): void;
   setPin(lng: number, lat: number): void;
@@ -28,7 +27,6 @@ function prefersReducedMotion(): boolean {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
-/* ── Tile styles ── */
 function makeStyle(tiles: string[], attribution: string): maplibregl.StyleSpecification {
   return {
     version: 8,
@@ -55,7 +53,6 @@ const STYLES = {
   ),
 };
 
-/* ── Component ── */
 export default function MapView({ onPinDrop, onMapReady, cities }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
@@ -77,7 +74,6 @@ export default function MapView({ onPinDrop, onMapReady, cities }: Props) {
 
     mapRef.current = map;
 
-    /* City markers */
     cities.forEach((city) => {
       const el = document.createElement('div');
       el.className = 'city-marker';
@@ -98,12 +94,10 @@ export default function MapView({ onPinDrop, onMapReady, cities }: Props) {
       });
     });
 
-    /* Click to drop pin */
     map.on('click', (e) => {
       onPinDropRef.current(e.lngLat.lng, e.lngLat.lat);
     });
 
-    /* Expose imperative handle */
     const handle: MapViewHandle = {
       flyTo(lng, lat, zoom = 12) {
         const duration = prefersReducedMotion() ? 0 : 1500;
@@ -151,9 +145,7 @@ export default function MapView({ onPinDrop, onMapReady, cities }: Props) {
       map.remove();
       mapRef.current = null;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [cities, onMapReady]);
 
   return <div ref={containerRef} className="map-container" />;
 }
-

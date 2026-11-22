@@ -1,9 +1,5 @@
 import type { WeatherData } from './types';
 
-/**
- * Maps WMO Weather Interpretation Codes (WW) to condition text and emoji.
- * Source: Open-Meteo WMO code table.
- */
 function interpretWmoCode(code: number, isDay: boolean): { condition: string; emoji: string } {
   switch (code) {
     case 0:
@@ -53,10 +49,6 @@ function interpretWmoCode(code: number, isDay: boolean): { condition: string; em
   }
 }
 
-/**
- * Fetch real-time weather for given coordinates via Open-Meteo.
- * Open-Meteo is free for non-commercial use, fast, and does not require an API key.
- */
 export async function fetchCurrentWeather(lat: number, lng: number): Promise<WeatherData | null> {
   try {
     const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m,is_day`;
@@ -83,4 +75,3 @@ export async function fetchCurrentWeather(lat: number, lng: number): Promise<Wea
     return null;
   }
 }
-

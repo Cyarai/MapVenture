@@ -1,10 +1,5 @@
 import type { City } from '@/lib/types';
 
-/**
- * Seed data: 8 curated cities from the Phase 1 prototype.
- * Restaurant and landmark names come from general knowledge and are unverified.
- * Phase 3 replaces this with real API data.
- */
 export const CITIES: City[] = [
   {
     name: 'Paris',
@@ -135,4 +130,3 @@ export const CITIES: City[] = [
     activities: ['Lapa arches', 'Tijuca Forest hike'],
   },
 ];
-

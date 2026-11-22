@@ -62,7 +62,6 @@
       </p>
     </div>
 
-    <!-- Hidden file input for snap uploads -->
     <input
       id="file"
       type="file"
@@ -71,7 +70,6 @@
       hidden
     />
 
-    <!-- Share Dialog (Modern Light-Dismiss Native Modal) -->
     <dialog id="dlg" closedby="any" aria-labelledby="share-title">
       <h3 id="share-title" style="margin: 0 0 12px; font-weight: 700;">📸 Share a Snap</h3>
       <img id="prev" alt="Preview of your photo" />
@@ -92,7 +90,6 @@
       </div>
     </dialog>
 
-    <!-- View Dialog (Modern Light-Dismiss Native Modal) -->
     <dialog id="vw" closedby="any" aria-label="View photo snap">
       <img id="big" alt="" />
       <p id="vcap" class="hint"></p>
@@ -102,14 +99,10 @@
       </div>
     </dialog>
 
-    <!-- Map Libraries -->
     <script src="https://cdn.jsdelivr.net/npm/echarts@4.9.0/dist/echarts.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/echarts@4.9.0/map/js/world.js"></script>
-
-    <!-- App Logic -->
     <script src="app.js"></script>
 
-    <!-- Light-dismiss fallback for browsers without native closedby support -->
     <script>
       if (!('closedBy' in HTMLDialogElement.prototype)) {
         document.querySelectorAll('dialog[closedby="any"]').forEach(function(d) {

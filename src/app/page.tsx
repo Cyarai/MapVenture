@@ -61,7 +61,6 @@ export default function Home() {
       mapHandle.current?.flyTo(lng, lat, 5);
     }
 
-    /* Fetch real-time weather in background without blocking UI */
     setIsWeatherLoading(true);
     try {
       const weather = await fetchCurrentWeather(lat, lng);
@@ -73,7 +72,6 @@ export default function Home() {
 
   const handleSearch = useCallback(
     async (query: string) => {
-      /* 1. Try local match first */
       const q = query.toLowerCase();
       const local = CITIES.find(
         (c) =>
@@ -86,7 +84,6 @@ export default function Home() {
         return;
       }
 
-      /* 2. Geocode any place on Earth via Nominatim */
       const geo = await geocode(query);
       if (geo) {
         handlePinDrop(geo.lng, geo.lat);

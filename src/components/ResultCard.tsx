@@ -100,7 +100,6 @@ export default function ResultCard({ result, onCityClick, isWeatherLoading }: Pr
     );
   }
 
-  /* type === 'city' */
   const { city, distance = 0 } = result;
   if (!city) return null;
 
