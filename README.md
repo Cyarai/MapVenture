@@ -1,141 +1,41 @@
-<<<<<<< HEAD
-# MapVenture
-=======
-# 🌍 Mapventure – Discover Your Next Journey
+# Mapventure
 
-[![Next.js](https://img.shields.io/badge/Next.js-14.2-black?style=for-the-badge&logo=next.js)](https://nextjs.org/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.5-blue?style=for-the-badge&logo=typescript)](https://www.typescriptlang.org/)
-[![MapLibre GL](https://img.shields.io/badge/MapLibre_GL-4.7-blueviolet?style=for-the-badge&logo=maplibre)](https://maplibre.org/)
-[![OpenStreetMap](https://img.shields.io/badge/OpenStreetMap-CARTO_Tiles-green?style=for-the-badge&logo=openstreetmap)](https://openstreetmap.org/)
-[![Open--Meteo](https://img.shields.io/badge/Open--Meteo-Live_Weather-orange?style=for-the-badge)](https://open-meteo.com/)
+Mapventure is a travel discovery app built around one idea: a place should explain itself the moment you point at it.
 
-**Mapventure** is a modern, high-performance travel exploration web application designed for discovering domestic and international destinations. Pin any location on an interactive, realistic world map or search globally to instantly discover **top landmarks**, **famous dining spots**, **local activities**, and **real-time live weather**, accompanied by **QuickSnap (My Day)** traveler stories.
+## Vision
 
----
+Planning a trip usually means juggling a map, a weather site, a list of sights, and a camera roll. Mapventure brings these into one view. Open the map, choose a place, and see what it is like right now and what is worth doing there. The photos you take along the way stay on the map, at the spot where you took them, so a trip becomes a map you can look back on.
 
-## ✨ Features & Capabilities
+The product is built on open data and free services, so anyone can run it without paid keys or accounts.
 
-### 🗺️ Realistic Interactive Map Engine
-- **Vector & Raster Map Streaming:** Powered by **MapLibre GL JS**, rendering smooth, hardware-accelerated mapping.
-- **Dual Map Perspectives:**
-  - **🗺️ Street / Terrain View:** Clean, high-legibility CARTO Voyager tiles based on OpenStreetMap data.
-  - **🛰️ Satellite View:** One-click toggle to high-resolution satellite imagery from Esri World Imagery.
-- **Fluid Camera Movements:** Animated zoom and flight curves (`map.flyTo`) adhering to Emil Kowalski design principles, with automatic reduction for users requesting reduced motion.
+## How it works
 
-### 🔍 Global Geocoding & Local Search
-- **Instant Local Suggestions:** Curated seed destinations (Paris, Tokyo, New York, Rome, Manila, Cairo, Sydney, Rio de Janeiro).
-- **Worldwide Nominatim Geocoding:** Search any address, landmark, town, or country across the globe with automated rate-limiting protection (1 req/sec).
-- **Proximity Intelligence:** Calculates Haversine distances to nearest curated hubs when pinning outside major cities.
+1. **Find a place.** Search for any destination, or tap anywhere on the world map to drop a pin.
+2. **See it now.** The map flies to the pin and shows the current weather.
+3. **Know what to do.** Nearby landmarks, places to eat, and things to do appear in a guide, with photos and short summaries where they are available.
+4. **Snap it.** Take or upload a photo and add an optional place name and caption. The snap is saved on the map at the location where it was taken, with its caption shown beside it.
+5. **Look back.** Your snaps stay on the map, and the My Day strip takes you back to any of them.
 
-### ☀️ Real-Time Live Weather (Open-Meteo)
-- **Zero API Key Requirement:** Integrates Open-Meteo for non-commercial, privacy-respecting real-time weather.
-- **Full Meteorological Overview:** Live temperature (°C), WMO weather condition with contextual day/night emoji, relative humidity (%), and wind speed (km/h).
-- **Live Status Indicator:** Real-time pulse tag ensuring travelers know current atmospheric conditions before planning trips.
+## Getting started
 
-### 📸 QuickSnap & "My Day" Traveler Tagging
-- **"I've Been Here" Verification:** Travelers can snap or upload photos tagged directly to landmarks and cities.
-- **Client-Side Image Optimization:** Real-time canvas compression (`createImageBitmap` + canvas JPEG compression capped at 1080px, 0.82 quality) preventing memory bottlenecks.
-- **Story Strips & Modals:** Instagram Stories-style horizontal scrolling strips for city-specific memories and a global "My Day" traveler feed.
-- **Modern Dialogs:** Native `<dialog>` implementation with light-dismiss (`closedby="any"` with boundary fallback) and backdrop blur.
-
-### 🎨 Design Engineering (Emil Kowalski Principles)
-- **Custom Easing Curve:** All interactive UI transitions utilize `--ease-out: cubic-bezier(0.23, 1, 0.32, 1)`. No harsh linear or `ease-in` jumps.
-- **Haptic Press Physics:** Buttons scale to `0.97` on press (`160ms`) for a tactile, native-app feel.
-- **Modern CSS Overlays:** `@starting-style` transitions for staggered element entrances (40ms–230ms intervals) without layout shift.
-- **Accessible & Adaptive:** Full dark mode support, screen-reader landmarks, and `@media (prefers-reduced-motion)` fallbacks.
-
----
-
-## 🏗️ Project Architecture
-
-```text
-Mapventure/
-├── prototype/                      # Zero-dependency, standalone prototype
-│   ├── mapventure.html             # Clean HTML markup & modal dialogs
-│   ├── style.css                   # Professional modern CSS & design tokens
-│   └── app.js                      # ECharts engine, live weather & QuickSnap logic
-├── src/                            # Production Next.js 14 App Router
-│   ├── app/
-│   │   ├── globals.css             # Design system tokens, shadows & Kowalski motion
-│   │   ├── layout.tsx              # Root HTML layout and metadata
-│   │   └── page.tsx                # Main view connecting Map, Search, Card & Snaps
-│   ├── components/
-│   │   ├── MapView.tsx             # MapLibre GL instance, city markers, style switcher
-│   │   ├── SearchBar.tsx           # Search input with datalist & geocoding handler
-│   │   ├── ResultCard.tsx          # Destination hero photo, weather, recommendations
-│   │   ├── WeatherWidget.tsx       # Live temperature, humidity, wind & conditions
-│   │   ├── ZoomControls.tsx        # Floating map navigation & satellite toggle
-│   │   └── SnapFeed.tsx            # QuickSnap upload, image compression & stories
-│   ├── data/
-│   │   └── cities.ts               # Seed data for curated destinations
-│   └── lib/
-│       ├── geo.ts                  # Haversine distance algorithm
-│       ├── geocode.ts              # Nominatim geocoder with rate limiter
-│       ├── weather.ts              # Open-Meteo client & WMO condition mapper
-│       └── types.ts                # TypeScript domain models
-├── HANDOFF.md                      # Detailed technical guide for AI & developers
-├── package.json                    # Project dependencies & scripts
-├── tsconfig.json                   # TypeScript configuration
-└── next.config.mjs                 # Next.js configuration
-```
-
----
-
-## ⚡ Quick Start
-
-### 1. Run the Next.js Web App
-
-Ensure you have **Node.js (v18+)** installed:
+Requires Node.js 18.17 or later.
 
 ```bash
-# Navigate to the repository
-cd Mapventure
-
-# Install dependencies
 npm install
-
-# Start development server
+cp .env.example .env.local
 npm run dev
 ```
 
-Open **[http://localhost:3000](http://localhost:3000)** in your browser.
+Open <http://localhost:3000>. Set `MAPVENTURE_CONTACT` in `.env.local` to your repository URL or an email address, as the OpenStreetMap and Wikimedia usage policies require. Location features need `https://` or `localhost`.
 
-### 2. Run the Standalone Prototype (Zero Setup)
+## Data sources
 
-If you want to view the standalone client-side prototype without installing Node packages:
+- Map tiles: &copy; [CARTO](https://carto.com/), &copy; [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors
+- Satellite imagery: &copy; Esri, Maxar, Earthstar Geographics
+- Places: &copy; OpenStreetMap contributors (ODbL), via the [Overpass API](https://overpass-api.de/)
+- Photos and summaries: [Wikipedia](https://www.wikipedia.org/) and Wikimedia Commons (text CC BY-SA, images under their own licenses)
+- Weather: [Open-Meteo](https://open-meteo.com/) (CC BY 4.0)
 
-```powershell
-# Open prototype in default browser (Windows)
-Start-Process "prototype\mapventure.html"
-```
-Or simply double-click `prototype/mapventure.html`.
+## Author
 
----
-
-## 🗺️ Roadmap & Phase Status
-
-| Phase | Description | Status |
-|---|---|---|
-| **Phase 1** | Core Prototype: Interactive map, pin dropping, curated city recommendations | ✅ Completed |
-| **Phase 2** | Production Stack: Next.js 14, TypeScript, MapLibre GL, CARTO & Esri satellite tiles, Open-Meteo live weather, QuickSnap | ✅ Completed |
-| **Phase 3** | Live Places & Photo API: Wikipedia / Wikidata / Unsplash dynamic photo feeds & server-side endpoints | 🔄 Next Up |
-| **Phase 4** | Scalability: PostgreSQL with PostGIS spatial indexing, Redis caching for geocoding, CDN asset delivery | 📋 Planned |
-| **Phase 5** | Social & Cloud Storage: User authentication, cloud image hosting (Cloudinary/S3), traveler passport badges | 📋 Planned |
-| **Phase 6** | Cross-Platform: React Native (Expo) mobile app with offline map caching | 📋 Planned |
-| **Phase 7** | Quality Assurance: End-to-end tests, WCAG AA accessibility audit, analytics | 📋 Planned |
-
----
-
-## 🛡️ Attribution & Licenses
-
-- **Map Tiles:** © [CARTO](https://carto.com/) / © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors.
-- **Satellite Imagery:** © [Esri](https://www.esri.com/) — Source: Esri, Maxar, Earthstar Geographics.
-- **Live Weather:** © [Open-Meteo](https://open-meteo.com/) (CC BY 4.0).
-- **Design Philosophy:** Inspired by [Emil Kowalski's](https://emilkowal.ski/) design-engineering principles.
-
----
-
-## 👨‍💻 Author
-
-Developed with care by **Ea**.
->>>>>>> 1054ee5 (feat(phase-2): initial setup with Next.js, MapLibre GL, real-time weather, and QuickSnap)
+Built by Ea.

@@ -1,51 +1,51 @@
 import type { WeatherData } from './types';
 
-function interpretWmoCode(code: number, isDay: boolean): { condition: string; emoji: string } {
+function interpretWmoCode(code: number, isDay: boolean): { condition: string } {
   switch (code) {
     case 0:
-      return { condition: 'Clear sky', emoji: isDay ? '☀️' : '🌙' };
+      return { condition: 'Clear sky' };
     case 1:
-      return { condition: 'Mainly clear', emoji: isDay ? '🌤️' : '🌤️' };
+      return { condition: 'Mainly clear' };
     case 2:
-      return { condition: 'Partly cloudy', emoji: '⛅' };
+      return { condition: 'Partly cloudy' };
     case 3:
-      return { condition: 'Overcast', emoji: '☁️' };
+      return { condition: 'Overcast' };
     case 45:
     case 48:
-      return { condition: 'Foggy', emoji: '🌫️' };
+      return { condition: 'Foggy' };
     case 51:
     case 53:
     case 55:
-      return { condition: 'Drizzle', emoji: '🌦️' };
+      return { condition: 'Drizzle' };
     case 56:
     case 57:
-      return { condition: 'Freezing drizzle', emoji: '🌧️' };
+      return { condition: 'Freezing drizzle' };
     case 61:
     case 63:
     case 65:
-      return { condition: 'Rain', emoji: '🌧️' };
+      return { condition: 'Rain' };
     case 66:
     case 67:
-      return { condition: 'Freezing rain', emoji: '🌧️' };
+      return { condition: 'Freezing rain' };
     case 71:
     case 73:
     case 75:
     case 77:
-      return { condition: 'Snowfall', emoji: '❄️' };
+      return { condition: 'Snowfall' };
     case 80:
     case 81:
     case 82:
-      return { condition: 'Rain showers', emoji: '🌦️' };
+      return { condition: 'Rain showers' };
     case 85:
     case 86:
-      return { condition: 'Snow showers', emoji: '🌨️' };
+      return { condition: 'Snow showers' };
     case 95:
-      return { condition: 'Thunderstorm', emoji: '⛈️' };
+      return { condition: 'Thunderstorm' };
     case 96:
     case 99:
-      return { condition: 'Thunderstorm with hail', emoji: '⛈️' };
+      return { condition: 'Thunderstorm with hail' };
     default:
-      return { condition: 'Fair', emoji: '🌡️' };
+      return { condition: 'Fair' };
   }
 }
 
@@ -60,13 +60,12 @@ export async function fetchCurrentWeather(lat: number, lng: number): Promise<Wea
     if (!current) return null;
 
     const isDay = current.is_day === 1;
-    const { condition, emoji } = interpretWmoCode(current.weather_code, isDay);
+    const { condition } = interpretWmoCode(current.weather_code, isDay);
 
     return {
       temperature: Math.round(current.temperature_2m),
       weatherCode: current.weather_code,
       condition,
-      emoji,
       windSpeed: Math.round(current.wind_speed_10m),
       humidity: current.relative_humidity_2m,
       isDay,

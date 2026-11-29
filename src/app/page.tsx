@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useRef, useCallback } from 'react';
+import { useState, useRef, useCallback, useEffect } from 'react';
 import dynamic from 'next/dynamic';
 import { CITIES } from '@/data/cities';
 import { haversine } from '@/lib/geo';
@@ -10,12 +10,14 @@ import SearchBar from '@/components/SearchBar';
 import ResultCard from '@/components/ResultCard';
 import ZoomControls from '@/components/ZoomControls';
 import SnapFeed from '@/components/SnapFeed';
+import { loadSnaps } from '@/lib/snaps';
+import { fetchNearby } from '@/lib/places';
 import type { MapViewHandle } from '@/components/MapView';
-import type { SearchResult } from '@/lib/types';
+import type { NearbyPlaces, PlacesStatus, SearchResult, Snap } from '@/lib/types';
 
 const MapView = dynamic(() => import('@/components/MapView'), {
   ssr: false,
-  loading: () => <div className="map-placeholder">Loading interactive map…</div>,
+  loading: () => <div className="map-placeholder">Loading map…</div>,
 });
 
 export default function Home() {
@@ -24,9 +26,30 @@ export default function Home() {
   const [result, setResult] = useState<SearchResult | null>(null);
   const [isSatellite, setIsSatellite] = useState(false);
   const [isWeatherLoading, setIsWeatherLoading] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const [places, setPlaces] = useState<NearbyPlaces | null>(null);
+  const [placesStatus, setPlacesStatus] = useState<PlacesStatus>('idle');
+  const requestId = useRef(0);
+  const [snaps, setSnaps] = useState<Snap[]>([]);
+  const [viewingId, setViewingId] = useState<string | null>(null);
+  const [mapReady, setMapReady] = useState(false);
+
+  useEffect(() => {
+    setSnaps(loadSnaps());
+  }, []);
+
+  useEffect(() => {
+    if (mapReady) mapHandle.current?.syncSnaps(snaps);
+  }, [snaps, mapReady]);
 
   const handleMapReady = useCallback((handle: MapViewHandle) => {
     mapHandle.current = handle;
+    setMapReady(true);
+  }, []);
+
+  const handleLocate = useCallback((snap: Snap) => {
+    if (snap.lat === undefined || snap.lng === undefined) return;
+    mapHandle.current?.flyTo(snap.lng, snap.lat, 15);
   }, []);
 
   const handlePinDrop = useCallback(async (lng: number, lat: number) => {
@@ -61,13 +84,26 @@ export default function Home() {
       mapHandle.current?.flyTo(lng, lat, 5);
     }
 
+    const current = ++requestId.current;
+    const isCurrent = () => requestId.current === current;
+
+    setPlaces(null);
+    setPlacesStatus('loading');
     setIsWeatherLoading(true);
-    try {
-      const weather = await fetchCurrentWeather(lat, lng);
+
+    const weatherTask = fetchCurrentWeather(lat, lng).then((weather) => {
+      if (!isCurrent()) return;
       setResult((prev) => (prev ? { ...prev, weather } : null));
-    } finally {
       setIsWeatherLoading(false);
-    }
+    });
+
+    const placesTask = fetchNearby(lat, lng).then((data) => {
+      if (!isCurrent()) return;
+      setPlaces(data);
+      setPlacesStatus(data ? 'ready' : 'error');
+    });
+
+    await Promise.all([weatherTask, placesTask]);
   }, []);
 
   const handleSearch = useCallback(
@@ -95,8 +131,12 @@ export default function Home() {
   );
 
   const handleClear = useCallback(() => {
+    requestId.current += 1;
     setPin(null);
     setResult(null);
+    setPlaces(null);
+    setPlacesStatus('idle');
+    setIsWeatherLoading(false);
     mapHandle.current?.reset();
   }, []);
 
@@ -109,61 +149,79 @@ export default function Home() {
   }, []);
 
   return (
-    <div className="wrap">
-      <header className="app-header">
-        <div>
-          <div className="brand-group">
-            <span className="brand-icon" aria-hidden="true">🌍</span>
-            <h1>Map<span className="accent">venture</span></h1>
-          </div>
-          <p className="sub">
-            Search any destination or drop a pin to explore live weather, top landmarks, and famous local food.
-          </p>
-        </div>
-      </header>
-
-      <SearchBar
-        onSearch={handleSearch}
-        onSelect={handlePinDrop}
+    <main className="stage">
+      <MapView
+        onPinDrop={handlePinDrop}
+        onMapReady={handleMapReady}
+        onSnapClick={setViewingId}
         cities={CITIES}
       />
 
-      <div className="card">
-        <MapView
-          onPinDrop={handlePinDrop}
-          onMapReady={handleMapReady}
-          cities={CITIES}
-        />
-        <div className="map-bottom-bar">
-          <p className="hint">
-            {pin
-              ? `📍 Pin active at ${pin.lat.toFixed(2)}°, ${pin.lng.toFixed(2)}°`
-              : '💡 Click anywhere on the map to drop a pin or select a destination.'}
-          </p>
-          <ZoomControls
-            mapHandle={mapHandle}
-            onClear={handleClear}
-            isSatellite={isSatellite}
-            onToggleStyle={handleToggleStyle}
-          />
-        </div>
-      </div>
-
-      {result && (
-        <ResultCard
-          result={result}
-          onCityClick={(city) => handlePinDrop(city.lng, city.lat)}
-          isWeatherLoading={isWeatherLoading}
-        />
-      )}
-
-      <SnapFeed
-        currentCity={result?.type === 'city' ? result.city : undefined}
+      <ZoomControls
+        mapHandle={mapHandle}
+        onClear={handleClear}
+        isSatellite={isSatellite}
+        onToggleStyle={handleToggleStyle}
       />
 
-      <footer className="note">
-        Map tiles © CARTO / OpenStreetMap contributors. Satellite imagery © Esri. Live weather © Open-Meteo.
-      </footer>
-    </div>
+      <aside className="panel" data-expanded={expanded} aria-label="Place guide">
+        <button
+          className="sheet-handle"
+          onClick={() => setExpanded((v) => !v)}
+          aria-expanded={expanded}
+          aria-label={expanded ? 'Collapse panel' : 'Expand panel'}
+        />
+
+        <div className="panel-head">
+          <SearchBar onSearch={handleSearch} cities={CITIES} />
+        </div>
+
+        <div className="panel-body">
+          {result ? (
+            <ResultCard
+              result={result}
+              onCityClick={(city) => handlePinDrop(city.lng, city.lat)}
+              isWeatherLoading={isWeatherLoading}
+              pin={pin}
+              places={places}
+              placesStatus={placesStatus}
+            />
+          ) : (
+            <div className="welcome">
+              <h2>Where to?</h2>
+              <p>Search a place, or tap the map to drop a pin.</p>
+              <div className="chips">
+                {CITIES.map((c) => (
+                  <button key={c.name} onClick={() => handlePinDrop(c.lng, c.lat)}>
+                    {c.name}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <p className="fine">
+            {pin
+              ? `Pin at ${pin.lat.toFixed(2)}°, ${pin.lng.toFixed(2)}°. `
+              : ''}
+            Map and place data © OpenStreetMap contributors, CARTO. Satellite © Esri. Photos and summaries from Wikipedia. Weather ©{' '}
+            <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">
+              Open-Meteo
+            </a>
+            .
+          </p>
+        </div>
+
+        <SnapFeed
+          snaps={snaps}
+          onSnapsChange={setSnaps}
+          viewing={snaps.find((s) => s.id === viewingId) ?? null}
+          onView={(snap) => setViewingId(snap ? snap.id : null)}
+          onLocate={handleLocate}
+          currentCity={result?.type === 'city' ? result.city : undefined}
+          pin={pin}
+        />
+      </aside>
+    </main>
   );
 }

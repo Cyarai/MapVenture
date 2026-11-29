@@ -741,46 +741,6 @@ $("vdel").onclick = async function () {
   paint();
 };
 
-if (window.claude && claude.use) {
-  Promise.all([
-    claude.use("db"),
-    claude.use("assets"),
-    claude.use("user"),
-  ])
-    .then(function (r) {
-      DB = r[0];
-      AS = r[1];
-      UM = r[2];
-      return UM && UM.id ? UM.id() : null;
-    })
-    .then(function (id) {
-      uid = id;
-      if (DB)
-        DB.collection("snaps").onSnapshot(
-          function (q) {
-            docs = {};
-            q.docs.forEach(function (d) {
-              var i = (d.data() || {}).items;
-              docs[d.id] = Array.isArray(i) ? i : [];
-            });
-            var ids = Object.keys(docs);
-            paint();
-            if (UM && ids.length)
-              UM.profiles(ids)
-                .then(function (p) {
-                  ids.forEach(function (u) {
-                    if (p[u]) names[u] = p[u].name || "";
-                  });
-                  paint();
-                })
-                .catch(function () {});
-          },
-          function () {},
-        );
-    })
-    .catch(function () {});
-}
-
 if (typeof echarts === "undefined") {
   $("map").innerHTML =
     '<p class="hint" style="padding:24px">The map library didn\'t load. Check your connection and refresh the page.</p>';
