@@ -30,3 +30,6 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
+
+# Internal development & handoff documents (keep local, exclude from git)
+HANDOFF.md

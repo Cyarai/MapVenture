@@ -1,6 +1,7 @@
 'use client';
 
 import type { WeatherData } from '@/lib/types';
+import { DropIcon, WindIcon } from './icons';
 
 interface Props {
   weather: WeatherData | null | undefined;
@@ -10,12 +11,8 @@ interface Props {
 export default function WeatherWidget({ weather, isLoading }: Props) {
   if (isLoading) {
     return (
-      <div className="weather-card" aria-live="polite">
-        <span className="weather-emoji" aria-hidden="true">⏱️</span>
-        <div className="weather-temp-group">
-          <span className="weather-temp">Loading…</span>
-          <span className="weather-condition">Checking live weather</span>
-        </div>
+      <div className="wx" aria-live="polite">
+        <span className="chip">Checking live weather…</span>
       </div>
     );
   }
@@ -23,25 +20,22 @@ export default function WeatherWidget({ weather, isLoading }: Props) {
   if (!weather) return null;
 
   return (
-    <div
-      className="weather-card"
-      aria-label={`Current weather: ${weather.temperature}°C, ${weather.condition}`}
-    >
-      <span className="weather-emoji" aria-hidden="true">
-        {weather.emoji}
+    <div className="wx">
+      <span
+        className="chip chip-live"
+        aria-label={`Current weather: ${weather.temperature}°C, ${weather.condition}`}
+      >
+        <span className="live-dot" aria-hidden="true" />
+        {weather.temperature}°C · {weather.condition}
       </span>
-      <div className="weather-temp-group">
-        <span className="weather-temp">{weather.temperature}°C</span>
-        <span className="weather-condition">{weather.condition}</span>
-      </div>
-      <div className="weather-details">
-        <span title="Relative Humidity">💧 {weather.humidity}%</span>
-        <span title="Wind Speed">💨 {weather.windSpeed} km/h</span>
-        <span className="weather-live-tag">
-          <span className="weather-pulse" aria-hidden="true"></span>
-          Live
-        </span>
-      </div>
+      <span className="chip" title="Relative humidity">
+        <DropIcon />
+        {weather.humidity}%
+      </span>
+      <span className="chip" title="Wind speed">
+        <WindIcon />
+        {weather.windSpeed} km/h
+      </span>
     </div>
   );
 }

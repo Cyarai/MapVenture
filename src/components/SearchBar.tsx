@@ -1,15 +1,15 @@
 'use client';
 
-import { useState, useCallback, type KeyboardEvent, type ChangeEvent } from 'react';
+import { useState, useCallback, type KeyboardEvent } from 'react';
 import type { City } from '@/lib/types';
+import { SearchIcon } from './icons';
 
 interface Props {
   onSearch: (query: string) => Promise<void>;
-  onSelect: (lng: number, lat: number) => void;
   cities: City[];
 }
 
-export default function SearchBar({ onSearch, onSelect, cities }: Props) {
+export default function SearchBar({ onSearch, cities }: Props) {
   const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -31,56 +31,32 @@ export default function SearchBar({ onSearch, onSelect, cities }: Props) {
     [handleSearch]
   );
 
-  const handleSelect = useCallback(
-    (e: ChangeEvent<HTMLSelectElement>) => {
-      const idx = parseInt(e.target.value, 10);
-      if (!isNaN(idx) && cities[idx]) {
-        const city = cities[idx];
-        setQuery(city.name);
-        onSelect(city.lng, city.lat);
-        e.target.value = '';
-      }
-    },
-    [cities, onSelect]
-  );
-
   return (
-    <div className="bar">
-      <div className="search-input-wrap">
-        <span className="search-icon-prefix" aria-hidden="true">🔍</span>
-        <input
-          type="text"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          onKeyDown={handleKeyDown}
-          placeholder="Search city, landmark, or any place on Earth…"
-          aria-label="Search destination"
-          list="city-suggestions"
-        />
-      </div>
-
+    <div className="search">
+      <label className="sr-only" htmlFor="place-search">
+        Search destination
+      </label>
+      <span className="search-icon">
+        <SearchIcon />
+      </span>
+      <input
+        id="place-search"
+        type="text"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        onKeyDown={handleKeyDown}
+        placeholder="Search any place on Earth"
+        list="city-suggestions"
+        autoComplete="off"
+      />
       <datalist id="city-suggestions">
         {cities.map((c) => (
           <option key={c.name} value={c.name} />
         ))}
       </datalist>
-
-      <button className="pri" onClick={handleSearch} disabled={loading}>
+      <button className="pri search-go" onClick={handleSearch} disabled={loading}>
         {loading ? 'Searching…' : 'Explore'}
       </button>
-
-      <select
-        onChange={handleSelect}
-        defaultValue=""
-        aria-label="Choose a destination"
-      >
-        <option value="">Popular destinations…</option>
-        {cities.map((c, i) => (
-          <option key={c.name} value={i}>
-            {c.name}, {c.country}
-          </option>
-        ))}
-      </select>
     </div>
   );
 }

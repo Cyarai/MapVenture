@@ -2,63 +2,48 @@
 
 import { useState, useEffect, useRef, useCallback } from 'react';
 import type { City, Snap } from '@/lib/types';
-
-const STORAGE_KEY = 'mapventure_snaps';
-const MAX_SNAPS = 30;
-
-function loadSnaps(): Snap[] {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    return raw ? JSON.parse(raw) : [];
-  } catch {
-    return [];
-  }
-}
-
-function saveSnaps(snaps: Snap[]) {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(snaps.slice(0, MAX_SNAPS)));
-  } catch {}
-}
-
-async function compressImage(file: File): Promise<string> {
-  const bitmap = await createImageBitmap(file);
-  const scale = Math.min(1, 1080 / Math.max(bitmap.width, bitmap.height));
-  const canvas = document.createElement('canvas');
-  canvas.width = Math.round(bitmap.width * scale);
-  canvas.height = Math.round(bitmap.height * scale);
-  const ctx = canvas.getContext('2d')!;
-  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  return canvas.toDataURL('image/jpeg', 0.82);
-}
-
-function timeAgo(ts: number): string {
-  const mins = Math.round((Date.now() - ts) / 60000);
-  if (mins < 1) return 'just now';
-  if (mins < 60) return `${mins}m ago`;
-  if (mins < 1440) return `${Math.round(mins / 60)}h ago`;
-  return `${Math.round(mins / 1440)}d ago`;
-}
+import {
+  compressImage,
+  getDevicePosition,
+  saveSnaps,
+  timeAgo,
+  type DevicePosition,
+} from '@/lib/snaps';
+import { CameraIcon } from './icons';
 
 interface Props {
+  snaps: Snap[];
+  onSnapsChange: (snaps: Snap[]) => void;
+  viewing: Snap | null;
+  onView: (snap: Snap | null) => void;
+  onLocate: (snap: Snap) => void;
   currentCity?: City;
+  pin: { lng: number; lat: number } | null;
 }
 
-export default function SnapFeed({ currentCity }: Props) {
-  const [snaps, setSnaps] = useState<Snap[]>([]);
+type LocationChoice = 'device' | 'pin';
+
+export default function SnapFeed({
+  snaps,
+  onSnapsChange,
+  viewing,
+  onView,
+  onLocate,
+  currentCity,
+  pin,
+}: Props) {
   const [showShare, setShowShare] = useState(false);
-  const [viewing, setViewing] = useState<Snap | null>(null);
+  const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState('');
   const [caption, setCaption] = useState('');
-  const [selectedPlace, setSelectedPlace] = useState('');
+  const [placeName, setPlaceName] = useState('');
+  const [device, setDevice] = useState<DevicePosition | null>(null);
+  const [choice, setChoice] = useState<LocationChoice>('pin');
+  const [error, setError] = useState('');
 
   const fileRef = useRef<HTMLInputElement>(null);
   const shareRef = useRef<HTMLDialogElement>(null);
   const viewRef = useRef<HTMLDialogElement>(null);
-
-  useEffect(() => {
-    setSnaps(loadSnaps());
-  }, []);
 
   useEffect(() => {
     if (showShare) shareRef.current?.showModal();
@@ -75,117 +60,132 @@ export default function SnapFeed({ currentCity }: Props) {
       const file = e.target.files?.[0];
       e.target.value = '';
       if (!file) return;
+      setBusy(true);
       try {
-        const dataUrl = await compressImage(file);
+        const [dataUrl, position] = await Promise.all([
+          compressImage(file),
+          getDevicePosition(),
+        ]);
         setPreview(dataUrl);
+        setDevice(position);
+        setChoice(position ? 'device' : 'pin');
         setCaption('');
-        setSelectedPlace(
-          currentCity?.landmarks[0]?.name || currentCity?.name || ''
-        );
+        setPlaceName('');
+        setError('');
         setShowShare(true);
-      } catch {}
+      } catch {
+        setError('That image could not be read. Try a different photo.');
+      } finally {
+        setBusy(false);
+      }
     },
-    [currentCity]
+    []
   );
 
+  const coords =
+    choice === 'device' && device
+      ? { lat: device.lat, lng: device.lng }
+      : pin
+        ? { lat: pin.lat, lng: pin.lng }
+        : null;
+
   const handleShare = useCallback(() => {
-    if (!preview || !currentCity) return;
+    if (!preview || !coords) return;
+    const usingDevice = choice === 'device' && device;
     const snap: Snap = {
       id: Date.now().toString(36),
-      cityName: currentCity.name,
-      placeName: selectedPlace,
+      cityName: !usingDevice && currentCity ? currentCity.name : '',
+      placeName:
+        placeName.trim() || (usingDevice ? 'My location' : 'Dropped pin'),
       caption: caption.trim().slice(0, 140),
       timestamp: Date.now(),
       dataUrl: preview,
+      lat: coords.lat,
+      lng: coords.lng,
+      locationSource: usingDevice ? 'device' : 'pin',
     };
-    const updated = [snap, ...snaps];
-    setSnaps(updated);
-    saveSnaps(updated);
+    const kept = saveSnaps([snap, ...snaps]);
+    if (kept[0]?.id !== snap.id) {
+      setError('Browser storage is full. Delete an older snap and try again.');
+      return;
+    }
+    onSnapsChange(kept);
     setShowShare(false);
-  }, [preview, currentCity, selectedPlace, caption, snaps]);
+    onLocate(snap);
+  }, [preview, coords, choice, device, currentCity, placeName, caption, snaps, onSnapsChange, onLocate]);
 
   const handleDelete = useCallback(
     (snap: Snap) => {
-      const updated = snaps.filter((s) => s.id !== snap.id);
-      setSnaps(updated);
-      saveSnaps(updated);
-      setViewing(null);
+      onSnapsChange(saveSnaps(snaps.filter((s) => s.id !== snap.id)));
+      onView(null);
     },
-    [snaps]
+    [snaps, onSnapsChange, onView]
   );
-
-  const citySnaps = currentCity
-    ? snaps.filter((s) => s.cityName === currentCity.name)
-    : [];
-
-  const places = currentCity
-    ? [
-        ...currentCity.landmarks.map((l) => l.name),
-        `${currentCity.name} (somewhere nearby)`,
-      ]
-    : [];
 
   const handleBackdropClick = useCallback(
     (e: React.MouseEvent<HTMLDialogElement>, closeFn: () => void) => {
       const dialog = e.currentTarget;
       if (e.target !== dialog) return;
       const rect = dialog.getBoundingClientRect();
-      const isInside =
+      const inside =
         rect.top <= e.clientY &&
         e.clientY <= rect.top + rect.height &&
         rect.left <= e.clientX &&
         e.clientX <= rect.left + rect.width;
-      if (!isInside) closeFn();
+      if (!inside) closeFn();
     },
     []
   );
 
+  const citySnaps = currentCity
+    ? snaps.filter((s) => s.cityName === currentCity.name)
+    : [];
+
+  const landmarkListId = 'snap-place-suggestions';
+
   return (
     <>
-      {currentCity && (
-        <div className="snap-section">
+      <div className="dock">
+        <div className="dock-row">
+          <h3 className="dh">
+            My Day
+            <span className="dh-sub">
+              {snaps.length
+                ? `${snaps.length} snap${snaps.length > 1 ? 's' : ''} on your map`
+                : 'Photos you take appear on the map'}
+            </span>
+          </h3>
           <button
-            className="pri snap-btn"
+            className="pin-btn"
             onClick={() => fileRef.current?.click()}
+            disabled={busy}
           >
-            📸 I&apos;ve been here – add a snap
+            <CameraIcon />
+            {busy ? 'Locating…' : 'Snap'}
           </button>
-          <p className="hint">
-            {citySnaps.length
-              ? `${citySnaps.length} snap${citySnaps.length > 1 ? 's' : ''} here so far`
-              : 'Be the first to snap this place'}
-          </p>
-          {citySnaps.length > 0 && (
-            <div className="strip">
-              {citySnaps.map((s) => (
-                <button
-                  key={s.id}
-                  className="sn"
-                  onClick={() => setViewing(s)}
-                >
-                  <img
-                    src={s.dataUrl}
-                    alt={`Snap at ${s.placeName}`}
-                    loading="lazy"
-                  />
-                  <b>{s.placeName}</b>
-                  {timeAgo(s.timestamp)}
-                </button>
-              ))}
-            </div>
-          )}
         </div>
-      )}
 
-      {snaps.length > 0 && (
-        <div className="myday-section">
-          <h3 className="dh">📸 My Day – recent snaps</h3>
+        {currentCity && citySnaps.length > 0 && (
+          <p className="hint">
+            {citySnaps.length} snap{citySnaps.length > 1 ? 's' : ''} in{' '}
+            {currentCity.name}
+          </p>
+        )}
+        {error && !showShare && (
+          <p className="hint hint-error" role="alert">
+            {error}
+          </p>
+        )}
+
+        {snaps.length > 0 && (
           <div className="strip">
             {snaps.slice(0, 12).map((s) => (
               <button
                 key={s.id}
                 className="sn"
-                onClick={() => setViewing(s)}
+                onClick={() => {
+                  onView(s);
+                }}
               >
                 <img
                   src={s.dataUrl}
@@ -193,12 +193,11 @@ export default function SnapFeed({ currentCity }: Props) {
                   loading="lazy"
                 />
                 <b>{s.placeName}</b>
-                {s.cityName} · {timeAgo(s.timestamp)}
               </button>
             ))}
           </div>
-        </div>
-      )}
+        )}
+      </div>
 
       <input
         ref={fileRef}
@@ -211,55 +210,92 @@ export default function SnapFeed({ currentCity }: Props) {
 
       <dialog
         ref={shareRef}
-        {...({ closedby: 'any' } as any)}
+        {...({ closedby: 'any' } as Record<string, string>)}
         onClick={(e) => handleBackdropClick(e, () => setShowShare(false))}
         onClose={() => setShowShare(false)}
         aria-labelledby="share-snap-title"
       >
-        <h3 id="share-snap-title" style={{ margin: '0 0 12px', fontWeight: 700 }}>
-          📸 Share a Snap
+        <h3 id="share-snap-title" className="dialog-title">
+          Add to your map
         </h3>
         {preview && (
-          <img src={preview} alt="Preview" className="dialog-preview" />
+          <img src={preview} alt="Preview of your photo" className="dialog-preview" />
         )}
+
         <label>
-          Tag a place
+          Where was this taken?
           <select
-            value={selectedPlace}
-            onChange={(e) => setSelectedPlace(e.target.value)}
+            value={choice}
+            onChange={(e) => setChoice(e.target.value as LocationChoice)}
           >
-            {places.map((p) => (
-              <option key={p}>{p}</option>
-            ))}
+            {device && (
+              <option value="device">
+                My current location (±{Math.round(device.accuracy)} m)
+              </option>
+            )}
+            {pin && (
+              <option value="pin">
+                {currentCity ? `Pinned place: ${currentCity.name}` : 'Dropped pin'}
+              </option>
+            )}
           </select>
         </label>
+
+        <label>
+          Place name (optional)
+          <input
+            value={placeName}
+            onChange={(e) => setPlaceName(e.target.value)}
+            maxLength={60}
+            list={landmarkListId}
+            placeholder="Eiffel Tower, a quiet café…"
+          />
+          <datalist id={landmarkListId}>
+            {currentCity?.landmarks.map((l) => (
+              <option key={l.name} value={l.name} />
+            ))}
+          </datalist>
+        </label>
+
         <label>
           Caption
           <input
             value={caption}
             onChange={(e) => setCaption(e.target.value)}
             maxLength={140}
-            placeholder="What made this spot special?…"
+            placeholder="What made this spot special?"
           />
         </label>
+
+        {!coords && (
+          <p className="hint hint-error" role="alert">
+            Location is unavailable. Allow location access, or drop a pin on the
+            map first, then try again.
+          </p>
+        )}
+        {error && (
+          <p className="hint hint-error" role="alert">
+            {error}
+          </p>
+        )}
         <p className="hint">
-          This snap stays on this device for now. Friend sharing comes in a
-          future update!
+          Snaps are saved on this device only and are placed on the map at the
+          location you choose.
         </p>
-        <div className="row">
+        <div className="row-actions">
           <button onClick={() => setShowShare(false)}>Cancel</button>
-          <button className="pri" onClick={handleShare}>
-            Share Snap
+          <button className="pri" onClick={handleShare} disabled={!coords}>
+            Save to map
           </button>
         </div>
       </dialog>
 
       <dialog
         ref={viewRef}
-        {...({ closedby: 'any' } as any)}
-        onClick={(e) => handleBackdropClick(e, () => setViewing(null))}
-        onClose={() => setViewing(null)}
-        aria-label="View photo snap"
+        {...({ closedby: 'any' } as Record<string, string>)}
+        onClick={(e) => handleBackdropClick(e, () => onView(null))}
+        onClose={() => onView(null)}
+        aria-label="Photo snap"
       >
         {viewing && (
           <>
@@ -272,9 +308,21 @@ export default function SnapFeed({ currentCity }: Props) {
               {viewing.placeName} · {timeAgo(viewing.timestamp)}
               {viewing.caption ? ` – ${viewing.caption}` : ''}
             </p>
-            <div className="row">
+            <div className="row-actions">
               <button onClick={() => handleDelete(viewing)}>Delete</button>
-              <button className="pri" onClick={() => setViewing(null)}>Close</button>
+              {viewing.lat !== undefined && viewing.lng !== undefined && (
+                <button
+                  onClick={() => {
+                    onLocate(viewing);
+                    onView(null);
+                  }}
+                >
+                  Show on map
+                </button>
+              )}
+              <button className="pri" onClick={() => onView(null)}>
+                Close
+              </button>
             </div>
           </>
         )}
