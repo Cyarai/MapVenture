@@ -1,4 +1,6 @@
-# Mapventure
+
+# MapVenture
+# 🌍 Mapventure – Discover Your Next Journey
 
 Mapventure is a travel discovery app built around one idea: a place should explain itself the moment you point at it.
 
