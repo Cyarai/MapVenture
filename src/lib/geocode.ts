@@ -1,40 +1,49 @@
-let lastCall = 0;
-
-export async function geocode(query: string): Promise<{
+export interface GeocodeResult {
   lat: number;
   lng: number;
+  name: string;
+  subtitle: string;
   displayName: string;
-} | null> {
-  const now = Date.now();
-  const wait = Math.max(0, 1100 - (now - lastCall));
-  if (wait > 0) await new Promise((r) => setTimeout(r, wait));
-  lastCall = Date.now();
+}
 
+export interface ReversePlaceResult {
+  name: string;
+  subtitle: string;
+}
+
+export async function geocode(query: string): Promise<GeocodeResult | null> {
+  const results = await searchGeocode(query);
+  return results[0] ?? null;
+}
+
+export async function searchGeocode(
+  query: string,
+  signal?: AbortSignal
+): Promise<GeocodeResult[]> {
+  try {
+    const params = new URLSearchParams({ q: query });
+    const res = await fetch(`/api/geocode?${params}`, { signal });
+    if (!res.ok) return [];
+    const data = (await res.json()) as { results?: GeocodeResult[] };
+    return Array.isArray(data.results) ? data.results : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function reverseGeocode(
+  lat: number,
+  lng: number,
+  signal?: AbortSignal
+): Promise<ReversePlaceResult | null> {
   try {
     const params = new URLSearchParams({
-      format: 'json',
-      q: query,
-      limit: '1',
+      lat: String(lat),
+      lng: String(lng),
     });
-
-    const res = await fetch(
-      `https://nominatim.openstreetmap.org/search?${params}`,
-      {
-        headers: {
-          'User-Agent': 'Mapventure/1.0 (personal-project)',
-        },
-      }
-    );
-
+    const res = await fetch(`/api/reverse?${params}`, { signal });
     if (!res.ok) return null;
-    const data = await res.json();
-    if (!data.length) return null;
-
-    return {
-      lat: parseFloat(data[0].lat),
-      lng: parseFloat(data[0].lon),
-      displayName: data[0].display_name,
-    };
+    return (await res.json()) as ReversePlaceResult;
   } catch {
     return null;
   }

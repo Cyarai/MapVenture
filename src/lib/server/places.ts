@@ -1,6 +1,8 @@
 import { haversine } from '@/lib/geo';
 import type { NearbyPlaces, Place } from '@/lib/types';
 
+export const PLACES_FORMAT_VERSION = 2;
+
 const OVERPASS_ENDPOINTS = [
   'https://overpass-api.de/api/interpreter',
   'https://overpass.kumi.systems/api/interpreter',
@@ -241,17 +243,200 @@ async function addWikipediaDetails(items: Candidate[]): Promise<Place[]> {
           ? firstSentence(summary.extract)
           : place.description,
         photoUrl: summary.thumbnail?.source,
+        photoCredit: summary.thumbnail ? ('Wikipedia' as const) : undefined,
       };
     })
   );
 }
 
-function strip(items: Candidate[]): Place[] {
-  return items.map(({ tags: _t, distance: _d, ...place }) => {
-    void _t;
-    void _d;
-    return place;
+function normalise(text: string): string {
+  return text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9 ]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function namesMatch(a: string, b: string): 'exact' | 'partial' | null {
+  const na = normalise(a);
+  const nb = normalise(b);
+  if (na.length >= 4 && nb.length >= 4 && (na.includes(nb) || nb.includes(na))) {
+    return 'exact';
+  }
+  const tokensA = new Set(na.split(' ').filter((t) => t.length >= 4));
+  return nb.split(' ').some((t) => t.length >= 4 && tokensA.has(t))
+    ? 'partial'
+    : null;
+}
+
+interface GeoPage {
+  title: string;
+  thumbnail?: { source: string };
+  coordinates?: { lat: number; lon: number }[];
+}
+
+/**
+ * Fills in photos for landmarks that have no Wikipedia link in OpenStreetMap by
+ * looking for Wikipedia articles with a picture at the same coordinates. A photo
+ * is only attached when the article name matches the place name, so a nearby
+ * but unrelated picture is never shown.
+ */
+async function addNearbyPhotos(
+  places: Place[],
+  lat: number,
+  lng: number,
+  radius: number
+): Promise<Place[]> {
+  if (places.every((p) => p.photoUrl)) return places;
+  try {
+    const params = new URLSearchParams({
+      action: 'query',
+      format: 'json',
+      generator: 'geosearch',
+      ggscoord: `${lat}|${lng}`,
+      ggsradius: String(Math.min(radius, 10000)),
+      ggslimit: '50',
+      prop: 'pageimages|coordinates',
+      piprop: 'thumbnail',
+      pithumbsize: '320',
+    });
+    const data = await fetchJson<{ query?: { pages?: Record<string, GeoPage> } }>(
+      `https://en.wikipedia.org/w/api.php?${params}`,
+      {},
+      6000
+    );
+    const pages = Object.values(data.query?.pages ?? {}).filter(
+      (page) => page.thumbnail && page.coordinates?.length
+    );
+
+    return places.map((place) => {
+      if (place.photoUrl) return place;
+      let best: { url: string; score: number } | null = null;
+      for (const page of pages) {
+        const match = namesMatch(place.name, page.title);
+        if (!match) continue;
+        const where = page.coordinates?.[0];
+        if (!where) continue;
+        const metres = haversine(place.lat, place.lng, where.lat, where.lon) * 1000;
+        if (match === 'partial' && metres > 200) continue;
+        if (match === 'exact' && metres > 1000) continue;
+        const score = (match === 'exact' ? 0 : 1000) + metres;
+        if (!best || score < best.score) {
+          best = { url: (page.thumbnail as { source: string }).source, score };
+        }
+      }
+      return best ? { ...place, photoUrl: best.url } : place;
+    });
+  } catch {
+    return places;
+  }
+}
+
+const COMMONS_FILE_PATH = 'https://commons.wikimedia.org/wiki/Special:FilePath/';
+
+function commonsFileUrl(fileName: string): string {
+  const clean = fileName.replace(/^(File|Image):/i, '').replace(/_/g, ' ').trim();
+  return `${COMMONS_FILE_PATH}${encodeURIComponent(clean)}?width=320`;
+}
+
+/**
+ * Reads a photo that an OpenStreetMap mapper attached to the place itself.
+ * Only Wikimedia Commons files are accepted, because other hosts offer no
+ * reuse licence and may block hotlinking.
+ */
+function taggedPhoto(tags: Record<string, string>): string | null {
+  const commons = tags.wikimedia_commons?.trim();
+  if (commons && /^(File|Image):/i.test(commons)) return commonsFileUrl(commons);
+
+  const image = tags.image?.trim();
+  if (!image) return null;
+  try {
+    const url = new URL(image);
+    const path = decodeURIComponent(url.pathname);
+    if (url.hostname === 'commons.wikimedia.org') {
+      const match = path.match(/\/wiki\/(File:.+)$/i);
+      if (match) return commonsFileUrl(match[1]);
+    }
+    if (url.hostname === 'upload.wikimedia.org') {
+      const parts = path.split('/').filter(Boolean);
+      const name = parts.includes('thumb')
+        ? parts[parts.length - 2]
+        : parts[parts.length - 1];
+      if (name && /\.(jpe?g|png|webp|gif)$/i.test(name)) return commonsFileUrl(name);
+    }
+  } catch {
+    /* malformed URL */
+  }
+  return null;
+}
+
+function applyTaggedPhotos(
+  places: Place[],
+  tagsById: Map<string, Record<string, string>>
+): Place[] {
+  return places.map((place) => {
+    const url = taggedPhoto(tagsById.get(place.id) ?? {});
+    return url
+      ? { ...place, photoUrl: url, photoCredit: 'Wikimedia Commons' as const }
+      : place;
   });
+}
+
+/**
+ * Optional street-level fallback. Enabled only when MAPILLARY_ACCESS_TOKEN is
+ * set. It looks for the closest Mapillary image within roughly 45 m of a place.
+ * Street imagery shows the surroundings, so it is used only when no better
+ * photo exists, and at most `limit` places are looked up per request.
+ */
+async function addStreetPhotos(places: Place[], limit = 12): Promise<Place[]> {
+  const token = process.env.MAPILLARY_ACCESS_TOKEN?.trim();
+  if (!token) return places;
+
+  let budget = limit;
+  return Promise.all(
+    places.map(async (place) => {
+      if (place.photoUrl || budget <= 0) return place;
+      budget -= 1;
+      try {
+        const dLat = 0.0004;
+        const dLng = dLat / Math.max(0.2, Math.cos((place.lat * Math.PI) / 180));
+        const params = new URLSearchParams({
+          access_token: token,
+          fields: 'id,thumb_256_url,computed_geometry',
+          bbox: [
+            place.lng - dLng,
+            place.lat - dLat,
+            place.lng + dLng,
+            place.lat + dLat,
+          ].join(','),
+          limit: '20',
+        });
+        const data = await fetchJson<{
+          data?: {
+            thumb_256_url?: string;
+            computed_geometry?: { coordinates: [number, number] };
+          }[];
+        }>(`https://graph.mapillary.com/images?${params}`, {}, 5000);
+
+        let best: { url: string; metres: number } | null = null;
+        for (const image of data.data ?? []) {
+          const at = image.computed_geometry?.coordinates;
+          if (!image.thumb_256_url || !at) continue;
+          const metres = haversine(place.lat, place.lng, at[1], at[0]) * 1000;
+          if (!best || metres < best.metres) {
+            best = { url: image.thumb_256_url, metres };
+          }
+        }
+        return best
+          ? { ...place, photoUrl: best.url, photoCredit: 'Mapillary' as const }
+          : place;
+      } catch {
+        return place;
+      }
+    })
+  );
 }
 
 export async function getNearbyPlaces(
@@ -264,6 +449,7 @@ export async function getNearbyPlaces(
   const all = elements
     .map((el) => toPlace(el, origin))
     .filter((p): p is Candidate => p !== null);
+  const tagsById = new Map(all.map((p) => [p.id, p.tags]));
 
   const isLandmark = (t: Record<string, string>) =>
     LANDMARK_TOURISM.split('|').includes(t.tourism) ||
@@ -271,18 +457,31 @@ export async function getNearbyPlaces(
   const isEat = (t: Record<string, string>) =>
     t.amenity === 'restaurant' || t.amenity === 'cafe';
 
-  const notability = (t: Record<string, string>) =>
-    (t.wikipedia ? 2 : 0) + (t.wikidata ? 1 : 0);
+  // "Best" is estimated from open signals, not reviews: places that the
+  // community documented well (Wikipedia, Wikidata, heritage listings, photos,
+  // opening hours, websites) rank above sparsely mapped ones.
+  const hasPhotoTag = (t: Record<string, string>) =>
+    Boolean(t.image || t.wikimedia_commons);
+  const landmarkScore = (t: Record<string, string>) =>
+    (t['whc:inscription_date'] ? 4 : 0) +
+    (t.wikipedia ? 3 : 0) +
+    (t.wikidata ? 1 : 0) +
+    (t.heritage ? 1 : 0) +
+    (hasPhotoTag(t) ? 1 : 0);
   const eatScore = (t: Record<string, string>) =>
-    (t.cuisine ? 1 : 0) + (t.website || t['contact:website'] ? 1 : 0) + (t.wikidata ? 1 : 0);
+    (t.wikipedia ? 3 : 0) +
+    (t.wikidata ? 2 : 0) +
+    (t.cuisine ? 1 : 0) +
+    (t.website || t['contact:website'] ? 1 : 0) +
+    (t.opening_hours ? 1 : 0) +
+    (hasPhotoTag(t) ? 1 : 0);
+  const thingScore = (t: Record<string, string>) =>
+    (t.wikipedia ? 3 : 0) + (t.wikidata ? 1 : 0) + (hasPhotoTag(t) ? 1 : 0);
 
   const landmarks = dedupe(
     all
       .filter((p) => isLandmark(p.tags))
-      .sort(
-        (a, b) =>
-          notability(b.tags) - notability(a.tags) || a.distance - b.distance
-      )
+      .sort((a, b) => landmarkScore(b.tags) - landmarkScore(a.tags) || a.distance - b.distance)
   ).slice(0, 8);
 
   const eat = dedupe(
@@ -294,12 +493,39 @@ export async function getNearbyPlaces(
   const things = dedupe(
     all
       .filter((p) => !isLandmark(p.tags) && !isEat(p.tags))
-      .sort((a, b) => a.distance - b.distance)
+      .sort((a, b) => thingScore(b.tags) - thingScore(a.tags) || a.distance - b.distance)
   ).slice(0, 6);
 
+  // Photo sources, most specific first: a photo attached to the place in
+  // OpenStreetMap, then its Wikipedia article, then a Wikipedia article at the
+  // same coordinates, then (optionally) street-level imagery.
+  const [lmEnriched, eatEnriched, thingEnriched] = await Promise.all([
+    addWikipediaDetails(landmarks),
+    addWikipediaDetails(eat),
+    addWikipediaDetails(things),
+  ]);
+  const tagged = [lmEnriched, eatEnriched, thingEnriched].map((list) =>
+    applyTaggedPhotos(list, tagsById)
+  );
+
+  const withArticles = await addNearbyPhotos(
+    [...tagged[0], ...tagged[2]],
+    lat,
+    lng,
+    radius
+  );
+  const flat = await addStreetPhotos([
+    ...withArticles.slice(0, tagged[0].length),
+    ...tagged[1],
+    ...withArticles.slice(tagged[0].length),
+  ]);
+
+  const nLm = tagged[0].length;
+  const nEat = tagged[1].length;
   return {
-    landmarks: await addWikipediaDetails(landmarks),
-    eat: strip(eat),
-    things: strip(things),
+    v: PLACES_FORMAT_VERSION,
+    landmarks: flat.slice(0, nLm),
+    eat: flat.slice(nLm, nLm + nEat),
+    things: flat.slice(nLm + nEat),
   };
 }

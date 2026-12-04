@@ -1,6 +1,4 @@
-
-# MapVenture
-# 🌍 Mapventure – Discover Your Next Journey
+# Mapventure
 
 Mapventure is a travel discovery app built around one idea: a place should explain itself the moment you point at it.
 
@@ -13,8 +11,8 @@ The product is built on open data and free services, so anyone can run it withou
 ## How it works
 
 1. **Find a place.** Search for any destination, or tap anywhere on the world map to drop a pin.
-2. **See it now.** The map flies to the pin and shows the current weather.
-3. **Know what to do.** Nearby landmarks, places to eat, and things to do appear in a guide, with photos and short summaries where they are available.
+2. **See it now.** The map flies to the pin and shows the current weather. Switch between a street map and satellite imagery.
+3. **Know what to do.** Nearby landmarks, places to eat, and things to do appear in a guide, ranked by how well documented each place is, with a picture for every recommendation. Photos come from the place's own listing, its Wikipedia article, or a Wikipedia article at the same coordinates. Places without a photo show a category tile.
 4. **Snap it.** Take or upload a photo and add an optional place name and caption. The snap is saved on the map at the location where it was taken, with its caption shown beside it.
 5. **Look back.** Your snaps stay on the map, and the My Day strip takes you back to any of them.
 
@@ -30,14 +28,17 @@ npm run dev
 
 Open <http://localhost:3000>. Set `MAPVENTURE_CONTACT` in `.env.local` to your repository URL or an email address, as the OpenStreetMap and Wikimedia usage policies require. Location features need `https://` or `localhost`.
 
+The satellite layer uses Esri World Imagery, which is free under Esri's terms with a free ArcGIS developer account, no revenue from the app, under one million tiles a month, and the Esri credit kept visible.
+
 ## Data sources
 
-- Map tiles: &copy; [CARTO](https://carto.com/), &copy; [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors
+- Map: [OpenFreeMap](https://openfreemap.org/), &copy; [OpenMapTiles](https://openmaptiles.org/), &copy; [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors
 - Satellite imagery: &copy; Esri, Maxar, Earthstar Geographics
 - Places: &copy; OpenStreetMap contributors (ODbL), via the [Overpass API](https://overpass-api.de/)
-- Photos and summaries: [Wikipedia](https://www.wikipedia.org/) and Wikimedia Commons (text CC BY-SA, images under their own licenses)
+- Photos and summaries: [Wikipedia](https://www.wikipedia.org/) and Wikimedia Commons, found by name and by coordinates (text CC BY-SA, images under their own licenses)
+- Street-level photos (optional): [Mapillary](https://www.mapillary.com/) contributors (CC BY-SA), enabled with an access token
 - Weather: [Open-Meteo](https://open-meteo.com/) (CC BY 4.0)
 
 ## Author
 
-Built by Ea.
+Built by Excel Montenegro.

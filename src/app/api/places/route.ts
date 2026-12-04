@@ -1,43 +1,25 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getNearbyPlaces } from '@/lib/server/places';
+import { cacheGet, cacheSet } from '@/lib/server/cache';
+import { readPlacesFromDb, writePlacesToDb } from '@/lib/server/db';
+import { encodeGeohash } from '@/lib/server/geohash';
+import { getNearbyPlaces, PLACES_FORMAT_VERSION } from '@/lib/server/places';
+import { checkRateLimit, getClientIp } from '@/lib/server/rateLimit';
 import type { NearbyPlaces } from '@/lib/types';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const GRID = 0.005;
 const DEFAULT_RADIUS = 2000;
 const MIN_RADIUS = 500;
 const MAX_RADIUS = 5000;
-const CACHE_TTL_MS = 6 * 60 * 60 * 1000;
-const CACHE_MAX_ENTRIES = 200;
+const CACHE_TTL_SECONDS = 6 * 60 * 60;
 const RATE_LIMIT = 20;
-const RATE_WINDOW_MS = 60 * 1000;
-
-// In-memory stores are per server instance. A shared store (Redis) is planned
-// for the scalability phase.
-const cache = new Map<string, { at: number; data: NearbyPlaces }>();
-const hits = new Map<string, { count: number; resetAt: number }>();
-
-function isRateLimited(ip: string): boolean {
-  const now = Date.now();
-  if (hits.size > 1000) {
-    hits.forEach((v, k) => {
-      if (v.resetAt <= now) hits.delete(k);
-    });
-  }
-  const entry = hits.get(ip);
-  if (!entry || entry.resetAt <= now) {
-    hits.set(ip, { count: 1, resetAt: now + RATE_WINDOW_MS });
-    return false;
-  }
-  entry.count += 1;
-  return entry.count > RATE_LIMIT;
-}
+const RATE_WINDOW_SECONDS = 60;
 
 export async function GET(req: NextRequest) {
-  const ip = req.headers.get('x-forwarded-for')?.split(',')[0].trim() || 'local';
-  if (isRateLimited(ip)) {
+  const ip = getClientIp(req);
+  const { limited } = await checkRateLimit('places', ip, RATE_LIMIT, RATE_WINDOW_SECONDS);
+  if (limited) {
     return NextResponse.json(
       { error: 'Too many requests. Try again in a minute.' },
       { status: 429 }
@@ -64,30 +46,48 @@ export async function GET(req: NextRequest) {
     MAX_RADIUS,
     Math.max(MIN_RADIUS, Number.isFinite(radiusParam) ? Math.round(radiusParam) : DEFAULT_RADIUS)
   );
-  const cLat = Math.round(lat / GRID) * GRID;
-  const cLng = Math.round(lng / GRID) * GRID;
-  const key = `${cLat.toFixed(3)},${cLng.toFixed(3)},${radius}`;
+  const geohash = encodeGeohash(lat, lng, 5);
+  const cacheKey = `places:v${PLACES_FORMAT_VERSION}:${geohash}:${radius}`;
 
-  const hit = cache.get(key);
-  if (hit && Date.now() - hit.at < CACHE_TTL_MS) {
-    return NextResponse.json(hit.data, {
-      headers: { 'Cache-Control': 'public, max-age=300', 'X-Cache': 'HIT' },
+  const hit = await cacheGet<NearbyPlaces>(cacheKey);
+  if (hit && hit.v === PLACES_FORMAT_VERSION) {
+    return NextResponse.json(hit, {
+      headers: {
+        'Cache-Control': 'public, max-age=300',
+        'X-Cache': 'HIT',
+        'X-Geohash': geohash,
+      },
+    });
+  }
+
+  const dbHit = await readPlacesFromDb(geohash, radius);
+  if (dbHit && dbHit.v === PLACES_FORMAT_VERSION) {
+    await cacheSet(cacheKey, dbHit, CACHE_TTL_SECONDS);
+    return NextResponse.json(dbHit, {
+      headers: {
+        'Cache-Control': 'public, max-age=300',
+        'X-Cache': 'DB-HIT',
+        'X-Geohash': geohash,
+      },
     });
   }
 
   try {
     const data = await getNearbyPlaces(
-      Number(cLat.toFixed(3)),
-      Number(cLng.toFixed(3)),
+      Number(lat.toFixed(4)),
+      Number(lng.toFixed(4)),
       radius
     );
-    if (cache.size >= CACHE_MAX_ENTRIES) {
-      const oldest = cache.keys().next().value;
-      if (oldest !== undefined) cache.delete(oldest);
-    }
-    cache.set(key, { at: Date.now(), data });
+    await Promise.all([
+      cacheSet(cacheKey, data, CACHE_TTL_SECONDS),
+      writePlacesToDb(geohash, lat, lng, radius, data),
+    ]);
     return NextResponse.json(data, {
-      headers: { 'Cache-Control': 'public, max-age=300', 'X-Cache': 'MISS' },
+      headers: {
+        'Cache-Control': 'public, max-age=300',
+        'X-Cache': 'MISS',
+        'X-Geohash': geohash,
+      },
     });
   } catch {
     return NextResponse.json(
