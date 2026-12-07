@@ -9,7 +9,7 @@ import {
   timeAgo,
   type DevicePosition,
 } from '@/lib/snaps';
-import { CameraIcon } from './icons';
+import { CameraIcon, PlayIcon } from './icons';
 
 interface Props {
   snaps: Snap[];
@@ -19,6 +19,8 @@ interface Props {
   onLocate: (snap: Snap) => void;
   currentCity?: City;
   pin: { lng: number; lat: number } | null;
+  canReplay?: boolean;
+  onReplay?: () => void;
 }
 
 type LocationChoice = 'device' | 'pin';
@@ -31,6 +33,8 @@ export default function SnapFeed({
   onLocate,
   currentCity,
   pin,
+  canReplay = false,
+  onReplay,
 }: Props) {
   const [showShare, setShowShare] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -155,14 +159,22 @@ export default function SnapFeed({
                 : 'Photos you take appear on the map'}
             </span>
           </h3>
-          <button
-            className="pin-btn"
-            onClick={() => fileRef.current?.click()}
-            disabled={busy}
-          >
-            <CameraIcon />
-            {busy ? 'Locating…' : 'Snap'}
-          </button>
+          <div className="dock-actions">
+            {canReplay && (
+              <button className="replay-btn" onClick={onReplay}>
+                <PlayIcon />
+                Replay
+              </button>
+            )}
+            <button
+              className="pin-btn"
+              onClick={() => fileRef.current?.click()}
+              disabled={busy}
+            >
+              <CameraIcon />
+              {busy ? 'Locating…' : 'Snap'}
+            </button>
+          </div>
         </div>
 
         {currentCity && citySnaps.length > 0 && (

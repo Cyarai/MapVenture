@@ -1,0 +1,44 @@
+# Dependencies and build output
+node_modules/
+dist/
+web-build/
+.expo/
+.expo-shared/
+expo-env.d.ts
+
+# Generated native projects (recreate with `npm run prebuild`)
+/android
+/ios
+
+# Environment files: only the example is committed
+.env
+.env.*
+!.env.example
+
+# Signing keys and store credentials. Never commit these.
+*.jks
+*.keystore
+*.p8
+*.p12
+*.key
+*.pem
+*.mobileprovision
+*.cer
+credentials.json
+google-services.json
+GoogleService-Info.plist
+service-account*.json
+eas.json.local
+
+# Local databases and exports
+*.db
+*.sqlite
+*.sqlite3
+*.dump
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+*.log
+*.tsbuildinfo
+npm-debug.*

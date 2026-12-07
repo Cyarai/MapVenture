@@ -1,7 +1,7 @@
 import { haversine } from '@/lib/geo';
 import type { NearbyPlaces, Place } from '@/lib/types';
 
-export const PLACES_FORMAT_VERSION = 2;
+export const PLACES_FORMAT_VERSION = 3;
 
 const OVERPASS_ENDPOINTS = [
   'https://overpass-api.de/api/interpreter',
@@ -128,6 +128,23 @@ function describe(tags: Record<string, string>): string {
   return kind;
 }
 
+function dietValue(value: string | undefined): 'yes' | 'only' | undefined {
+  return value === 'yes' || value === 'only' ? value : undefined;
+}
+
+function parseDiet(tags: Record<string, string>): Place['diet'] {
+  const cuisine = (tags.cuisine ?? '').toLowerCase().split(';');
+  const vegan = dietValue(tags['diet:vegan']) ?? (cuisine.includes('vegan') ? 'only' : undefined);
+  const vegetarian =
+    dietValue(tags['diet:vegetarian']) ?? (cuisine.includes('vegetarian') ? 'only' : undefined);
+  const halal = dietValue(tags['diet:halal']);
+  return vegan || vegetarian || halal ? { vegan, vegetarian, halal } : undefined;
+}
+
+function parseWheelchair(tags: Record<string, string>): Place['wheelchair'] {
+  return tags.wheelchair === 'yes' || tags.wheelchair === 'limited' ? tags.wheelchair : undefined;
+}
+
 function toPlace(
   el: OsmElement,
   origin: { lat: number; lng: number }
@@ -142,6 +159,9 @@ function toPlace(
     description: describe(tags),
     lat,
     lng,
+    hours: tags.opening_hours ? tags.opening_hours.slice(0, 300) : undefined,
+    diet: parseDiet(tags),
+    wheelchair: parseWheelchair(tags),
     distance: haversine(origin.lat, origin.lng, lat, lng),
     tags,
   };

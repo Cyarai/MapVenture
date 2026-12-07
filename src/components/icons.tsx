@@ -137,3 +137,27 @@ export const TreeIcon = () => (
     <path d="M12 16a5 5 0 0 0 4-8 4 4 0 0 0-8 0 5 5 0 0 0 4 8z" />
   </Icon>
 );
+
+export const PlayIcon = () => (
+  <Icon size={20}>
+    <path d="M7 4.5v15l12-7.5z" />
+  </Icon>
+);
+
+export const PauseIcon = () => (
+  <Icon size={20}>
+    <path d="M8 5v14M16 5v14" />
+  </Icon>
+);
+
+export const ChevronLeftIcon = () => (
+  <Icon size={20}>
+    <path d="m15 6-6 6 6 6" />
+  </Icon>
+);
+
+export const ChevronRightIcon = () => (
+  <Icon size={20}>
+    <path d="m9 6 6 6-6 6" />
+  </Icon>
+);

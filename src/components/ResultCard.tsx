@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { createContext, useContext, useState } from 'react';
 import type {
   City,
   PhotoCredit,
@@ -12,6 +12,14 @@ import type {
   SelectedPlace,
   WeatherData,
 } from '@/lib/types';
+import {
+  FACETS_BY_CATEGORY,
+  FACET_LABELS,
+  facetBadges,
+  filterByFacets,
+  type Facet,
+} from '@/lib/facets';
+import { getOpenStatus } from '@/lib/openingHours';
 import WeatherWidget from './WeatherWidget';
 import { FoodIcon, LandmarkIcon, TreeIcon } from './icons';
 
@@ -25,6 +33,9 @@ interface Props {
   pin: { lng: number; lat: number } | null;
   places: NearbyPlaces | null;
   placesStatus: PlacesStatus;
+  facets: ReadonlySet<Facet>;
+  onToggleFacet: (facet: Facet) => void;
+  onClearFacets: () => void;
 }
 
 type Item = {
@@ -35,7 +46,45 @@ type Item = {
   photoCredit?: PhotoCredit;
   lat?: number;
   lng?: number;
+  hours?: string;
+  diet?: Place['diet'];
+  wheelchair?: Place['wheelchair'];
 };
+
+interface FacetState {
+  facets: ReadonlySet<Facet>;
+  toggle: (facet: Facet) => void;
+  clear: () => void;
+  utcOffset?: number;
+}
+
+const FacetContext = createContext<FacetState>({
+  facets: new Set(),
+  toggle: () => {},
+  clear: () => {},
+});
+
+function RowMeta({ item }: { item: Item }) {
+  const { utcOffset } = useContext(FacetContext);
+  const status = item.hours ? getOpenStatus(item.hours, utcOffset) : null;
+  const badges = facetBadges(item);
+  const showStatus = status && status.state !== 'unknown';
+  if (!showStatus && badges.length === 0) return null;
+  return (
+    <span className="meta">
+      {showStatus && (
+        <span className="open-status" data-state={status.state}>
+          {status.label}
+        </span>
+      )}
+      {badges.map((b) => (
+        <span key={b} className="tag">
+          {b}
+        </span>
+      ))}
+    </span>
+  );
+}
 
 const TABS: { id: PlaceCategory; label: string }[] = [
   { id: 'landmarks', label: 'Landmarks' },
@@ -94,6 +143,9 @@ function ItemRow({
       photoCredit: item.photoCredit,
       lat: item.lat,
       lng: item.lng,
+      hours: item.hours,
+      diet: item.diet,
+      wheelchair: item.wheelchair,
     };
     return (
       <li className="it">
@@ -108,6 +160,7 @@ function ItemRow({
           <span className="it-copy">
             <strong>{item.name}</strong>
             <small>{item.description}</small>
+            <RowMeta item={item} />
           </span>
           <span className="it-pin" aria-hidden="true">
             Show
@@ -123,6 +176,7 @@ function ItemRow({
       <div className="it-copy">
         <strong>{item.name}</strong>
         <small>{item.description}</small>
+        <RowMeta item={item} />
       </div>
     </li>
   );
@@ -142,17 +196,29 @@ function GuideTabs({
   onPlaceSelect: (selected: SelectedPlace) => void;
 }) {
   const [tab, setTab] = useState<PlaceCategory>('landmarks');
+  const { facets, toggle, clear, utcOffset } = useContext(FacetContext);
   const live = status === 'ready' ? places : null;
 
-  const pick = (liveItems: Item[] | undefined, curated: Item[] | undefined) => {
-    if (liveItems && liveItems.length > 0) return { items: liveItems, isLive: true };
-    return { items: curated ?? [], isLive: false };
+  const pick = (
+    category: PlaceCategory,
+    liveItems: Place[] | undefined,
+    curated: Item[] | undefined
+  ) => {
+    if (liveItems && liveItems.length > 0) {
+      return {
+        items: filterByFacets(liveItems, category, facets, utcOffset) as Item[],
+        isLive: true,
+        total: liveItems.length,
+      };
+    }
+    return { items: curated ?? [], isLive: false, total: curated?.length ?? 0 };
   };
 
   const groups = {
-    landmarks: pick(live?.landmarks, city?.landmarks),
-    eat: pick(live?.eat, city?.restaurants),
+    landmarks: pick('landmarks', live?.landmarks, city?.landmarks),
+    eat: pick('eat', live?.eat, city?.restaurants),
     things: pick(
+      'things',
       live?.things,
       city?.activities.map((a) => ({ name: a, description: 'Suggested activity' }))
     ),
@@ -160,8 +226,13 @@ function GuideTabs({
 
   const content = groups[tab];
 
-  const emptyMessage =
-    status === 'loading'
+  const filteredOut = content.isLive && content.total > 0 && content.items.length === 0;
+  const tabFacets = FACETS_BY_CATEGORY[tab];
+  const anyFacet = tabFacets.some((f) => facets.has(f));
+
+  const emptyMessage = filteredOut
+    ? 'No places match these filters. Many places have no hours or details on OpenStreetMap.'
+    : status === 'loading'
       ? 'Finding places nearby…'
       : status === 'error'
         ? 'Nearby places could not be loaded right now.'
@@ -194,6 +265,26 @@ function GuideTabs({
       </div>
 
       <div id="guide-panel" role="tabpanel" aria-labelledby={`tab-${tab}`}>
+        {content.isLive && (
+          <div className="facets" role="group" aria-label="Filter places">
+            {tabFacets.map((f) => (
+              <button
+                key={f}
+                type="button"
+                className="facet"
+                aria-pressed={facets.has(f)}
+                onClick={() => toggle(f)}
+              >
+                {FACET_LABELS[f]}
+              </button>
+            ))}
+            {anyFacet && (
+              <button type="button" className="text-link" onClick={clear}>
+                Clear
+              </button>
+            )}
+          </div>
+        )}
         {hero && <HeroImage item={hero} />}
         {content.items.length > 0 ? (
           <ul className="list">
@@ -211,6 +302,14 @@ function GuideTabs({
         ) : (
           <p className="hint empty" aria-live="polite">
             {emptyMessage}
+            {filteredOut && (
+              <>
+                {' '}
+                <button type="button" className="text-link" onClick={clear}>
+                  Clear filters
+                </button>
+              </>
+            )}
           </p>
         )}
         {content.items.length > 0 && (
@@ -277,7 +376,7 @@ function CityResult({
   );
 }
 
-export default function ResultCard({
+function ResultCardBody({
   result,
   onCityClick,
   onPlaceSelect,
@@ -287,7 +386,7 @@ export default function ResultCard({
   pin,
   places,
   placesStatus,
-}: Props) {
+}: Omit<Props, 'facets' | 'onToggleFacet' | 'onClearFacets'>) {
   if (result.type === 'not-found') {
     return (
       <div className="res">
@@ -364,5 +463,17 @@ export default function ResultCard({
       onPlaceSelect={onPlaceSelect}
       onReset={onReset}
     />
+  );
+}
+
+export default function ResultCard(props: Props) {
+  const { facets, onToggleFacet, onClearFacets, ...rest } = props;
+  const utcOffset = props.result.weather?.utcOffsetSeconds;
+  return (
+    <FacetContext.Provider
+      value={{ facets, toggle: onToggleFacet, clear: onClearFacets, utcOffset }}
+    >
+      <ResultCardBody {...rest} />
+    </FacetContext.Provider>
   );
 }

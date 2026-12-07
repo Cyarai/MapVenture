@@ -21,6 +21,8 @@ export interface WeatherData {
   windSpeed: number;
   humidity: number;
   isDay: boolean;
+  /** Offset of the place's local time from UTC, used to judge opening hours. */
+  utcOffsetSeconds?: number;
 }
 
 export interface Snap {
@@ -58,6 +60,10 @@ export interface Place {
   photoCredit?: PhotoCredit;
   lat: number;
   lng: number;
+  /** Raw OpenStreetMap opening_hours value, if the mapper added one. */
+  hours?: string;
+  diet?: { vegetarian?: 'yes' | 'only'; vegan?: 'yes' | 'only'; halal?: 'yes' | 'only' };
+  wheelchair?: 'yes' | 'limited';
 }
 
 export interface SelectedPlace {

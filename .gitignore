@@ -4,32 +4,62 @@
 .pnp.js
 .yarn/install-state.gz
 
-# Next.js build outputs
+# Build output
 /.next/
 /out/
 /build
-
-# Testing
 /coverage
-
-# Environment variables
-.env
-.env*.local
-
-# Vercel
-.vercel
-
-# TypeScript
 *.tsbuildinfo
 
-# OS metadata & logs
-.DS_Store
+# Environment variables: only .env.example is committed
+.env
+.env.*
+!.env.example
+
+# Hosting and platform state
+.vercel
+.supabase/
+supabase/.temp/
+supabase/.branches/
+
+# Keys, certificates and credentials. Never commit these.
 *.pem
-Thumbs.db
+*.key
+*.p8
+*.p12
+*.pfx
+*.crt
+*.cer
+*.jks
+*.keystore
+*.mobileprovision
+credentials.json
+service-account*.json
+google-services.json
+GoogleService-Info.plist
+
+# Databases, dumps and backups. Only db/schema.sql (structure, no data) is committed.
+*.db
+*.sqlite
+*.sqlite3
+*.dump
+*.bak
+*.backup
+*.sql
+!db/schema.sql
+db/backups/
+db/data/
+pgdata/
+dump/
+
+# Internal notes (keep local)
+HANDOFF.md
+
+# Logs and OS files
+*.log
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
-
-# Internal development & handoff documents (keep local, exclude from git)
-HANDOFF.md
+.DS_Store
+Thumbs.db

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useRef, useCallback, useEffect } from 'react';
+import { useState, useRef, useCallback, useEffect, useMemo } from 'react';
 import dynamic from 'next/dynamic';
 import { CITIES } from '@/data/cities';
 import { haversine } from '@/lib/geo';
@@ -10,9 +10,11 @@ import SearchBar from '@/components/SearchBar';
 import ResultCard from '@/components/ResultCard';
 import ZoomControls from '@/components/ZoomControls';
 import SnapFeed from '@/components/SnapFeed';
+import TripReplay from '@/components/TripReplay';
 import { CloseIcon, PanelToggleIcon, PinIcon } from '@/components/icons';
 import { getDevicePosition, loadSnaps } from '@/lib/snaps';
 import { fetchNearby } from '@/lib/places';
+import { filterNearby, type Facet } from '@/lib/facets';
 import type { MapViewHandle, PlaceFilter } from '@/components/MapView';
 import type {
   City,
@@ -51,6 +53,7 @@ export default function Home() {
   const [places, setPlaces] = useState<NearbyPlaces | null>(null);
   const [placesStatus, setPlacesStatus] = useState<PlacesStatus>('idle');
   const [placeFilter, setPlaceFilter] = useState<PlaceFilter>('all');
+  const [facets, setFacets] = useState<ReadonlySet<Facet>>(new Set());
   const [selectedPlace, setSelectedPlace] = useState<SelectedPlace | null>(null);
   const [bearing, setBearing] = useState(0);
   const [isLocating, setIsLocating] = useState(false);
@@ -60,8 +63,67 @@ export default function Home() {
   const [snaps, setSnaps] = useState<Snap[]>([]);
   const [viewingId, setViewingId] = useState<string | null>(null);
   const [mapReady, setMapReady] = useState(false);
+  const [replay, setReplay] = useState<{ index: number; playing: boolean } | null>(null);
+  const panelBeforeReplay = useRef(true);
+
+  // Replay walks through the snaps that have a location, oldest first.
+  const replaySnaps = useMemo(
+    () =>
+      snaps
+        .filter((s) => s.lat !== undefined && s.lng !== undefined)
+        .sort((a, b) => a.timestamp - b.timestamp),
+    [snaps]
+  );
+
+  const handleExitReplay = useCallback(() => {
+    mapHandle.current?.highlightSnap(null);
+    setReplay(null);
+    setPanelOpen(panelBeforeReplay.current);
+  }, []);
+
+  const handleStartReplay = useCallback(() => {
+    if (replaySnaps.length < 2) return;
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    panelBeforeReplay.current = panelOpen;
+    setPanelOpen(false);
+    setSelectedPlace(null);
+    setReplay({ index: 0, playing: !reduceMotion });
+  }, [replaySnaps.length, panelOpen]);
+
+  const handleReplayStep = useCallback((index: number) => {
+    setReplay((prev) => (prev ? { ...prev, index } : prev));
+  }, []);
+
+  const handleReplayPlaying = useCallback((playing: boolean) => {
+    setReplay((prev) => (prev ? { ...prev, playing } : prev));
+  }, []);
+
+  const handleReplayToggle = useCallback(() => {
+    setReplay((prev) => {
+      if (!prev) return prev;
+      if (prev.playing) return { ...prev, playing: false };
+      const atEnd = prev.index >= replaySnaps.length - 1;
+      return { index: atEnd ? 0 : prev.index, playing: true };
+    });
+  }, [replaySnaps.length]);
+
+  const replayIndex = replay ? replay.index : null;
+  useEffect(() => {
+    if (replayIndex === null || !mapReady) return;
+    const snap = replaySnaps[replayIndex];
+    if (!snap) {
+      // The snap list changed under the replay (for example a deletion).
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      handleExitReplay();
+      return;
+    }
+    mapHandle.current?.flyTo(snap.lng as number, snap.lat as number, 15);
+    mapHandle.current?.highlightSnap(snap.id);
+  }, [replayIndex, mapReady, replaySnaps, handleExitReplay]);
 
   useEffect(() => {
+    // Snaps live in localStorage, which only exists after hydration.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setSnaps(loadSnaps());
   }, []);
 
@@ -69,15 +131,31 @@ export default function Home() {
     if (mapReady) mapHandle.current?.syncSnaps(snaps);
   }, [snaps, mapReady]);
 
+  const utcOffset = result?.weather?.utcOffsetSeconds;
+  const visiblePlaces = useMemo(
+    () => filterNearby(places, facets, utcOffset),
+    [places, facets, utcOffset]
+  );
+
+  const handleToggleFacet = useCallback((facet: Facet) => {
+    setFacets((prev) => {
+      const next = new Set(prev);
+      if (next.has(facet)) next.delete(facet);
+      else next.add(facet);
+      return next;
+    });
+  }, []);
+  const handleClearFacets = useCallback(() => setFacets(new Set()), []);
+
   useEffect(() => {
     if (mapReady) {
       mapHandle.current?.syncPlaces(
-        places,
+        visiblePlaces,
         placeFilter,
         selectedPlace?.place.id ?? null
       );
     }
-  }, [places, placeFilter, selectedPlace, mapReady]);
+  }, [visiblePlaces, placeFilter, selectedPlace, mapReady]);
 
   useEffect(() => {
     if (mapReady) mapHandle.current?.setPanelVisible(panelOpen);
@@ -238,6 +316,7 @@ export default function Home() {
     setPlacesStatus('idle');
     setSelectedPlace(null);
     setPlaceFilter('all');
+    setFacets(new Set());
     setIsWeatherLoading(false);
     setLocationNotice('');
     mapHandle.current?.reset();
@@ -251,12 +330,12 @@ export default function Home() {
     });
   }, []);
 
-  const totalPlaces = places
-    ? places.landmarks.length + places.eat.length + places.things.length
+  const totalPlaces = visiblePlaces
+    ? visiblePlaces.landmarks.length + visiblePlaces.eat.length + visiblePlaces.things.length
     : 0;
 
   return (
-    <main className="stage">
+    <main className="stage" data-replaying={Boolean(replay)}>
       <MapView
         onPinDrop={(lng, lat) => handlePinDrop(lng, lat)}
         onMapReady={handleMapReady}
@@ -308,10 +387,10 @@ export default function Home() {
               { id: 'all', label: `All (${totalPlaces})` },
               {
                 id: 'landmarks',
-                label: `Landmarks (${places?.landmarks.length ?? 0})`,
+                label: `Landmarks (${visiblePlaces?.landmarks.length ?? 0})`,
               },
-              { id: 'eat', label: `Eat (${places?.eat.length ?? 0})` },
-              { id: 'things', label: `Do (${places?.things.length ?? 0})` },
+              { id: 'eat', label: `Eat (${visiblePlaces?.eat.length ?? 0})` },
+              { id: 'things', label: `Do (${visiblePlaces?.things.length ?? 0})` },
             ] as const
           ).map((f) => (
             <button
@@ -406,6 +485,18 @@ export default function Home() {
         </div>
       )}
 
+      {replay && (
+        <TripReplay
+          snaps={replaySnaps}
+          index={replay.index}
+          playing={replay.playing}
+          onStep={handleReplayStep}
+          onPlayingChange={handleReplayPlaying}
+          onTogglePlay={handleReplayToggle}
+          onExit={handleExitReplay}
+        />
+      )}
+
       <ZoomControls
         mapHandle={mapHandle}
         onClear={handleClear}
@@ -462,6 +553,9 @@ export default function Home() {
               pin={pin}
               places={places}
               placesStatus={placesStatus}
+              facets={facets}
+              onToggleFacet={handleToggleFacet}
+              onClearFacets={handleClearFacets}
             />
           ) : (
             <div className="welcome">
@@ -503,6 +597,8 @@ export default function Home() {
           viewing={snaps.find((s) => s.id === viewingId) ?? null}
           onView={(snap) => setViewingId(snap ? snap.id : null)}
           onLocate={handleLocate}
+          canReplay={replaySnaps.length >= 2}
+          onReplay={handleStartReplay}
           currentCity={result?.type === 'city' ? result.city : undefined}
           pin={pin}
         />
