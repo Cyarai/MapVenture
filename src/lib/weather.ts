@@ -51,7 +51,7 @@ function interpretWmoCode(code: number, isDay: boolean): { condition: string } {
 
 export async function fetchCurrentWeather(lat: number, lng: number): Promise<WeatherData | null> {
   try {
-    const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m,is_day`;
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m,is_day&timezone=auto`;
     const res = await fetch(url, { cache: 'no-store' });
     if (!res.ok) return null;
 
@@ -69,6 +69,7 @@ export async function fetchCurrentWeather(lat: number, lng: number): Promise<Wea
       windSpeed: Math.round(current.wind_speed_10m),
       humidity: current.relative_humidity_2m,
       isDay,
+      utcOffsetSeconds: typeof data.utc_offset_seconds === 'number' ? data.utc_offset_seconds : undefined,
     };
   } catch {
     return null;

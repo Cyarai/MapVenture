@@ -52,6 +52,7 @@ RETURNS TABLE (
 )
 LANGUAGE SQL
 STABLE
+SET search_path = public, extensions, pg_temp
 AS $$
   SELECT
     p.id,
@@ -73,3 +74,30 @@ AS $$
   )
   ORDER BY distance_m ASC;
 $$;
+
+-- ---------------------------------------------------------------------------
+-- Access control
+--
+-- These tables are only ever read and written by the server with the service
+-- role key. Row Level Security is switched on with no policies, so the public
+-- (anon) and signed-in (authenticated) roles cannot read or change any row,
+-- even if the project URL and anon key are known. The service role bypasses
+-- RLS by design.
+-- ---------------------------------------------------------------------------
+ALTER TABLE places_cache ENABLE ROW LEVEL SECURITY;
+ALTER TABLE places ENABLE ROW LEVEL SECURITY;
+
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anon') THEN
+    REVOKE ALL ON places_cache, places FROM anon;
+    REVOKE EXECUTE ON FUNCTION nearby_places(DOUBLE PRECISION, DOUBLE PRECISION, INTEGER) FROM anon;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN
+    REVOKE ALL ON places_cache, places FROM authenticated;
+    REVOKE EXECUTE ON FUNCTION nearby_places(DOUBLE PRECISION, DOUBLE PRECISION, INTEGER) FROM authenticated;
+  END IF;
+END
+$$;
+
+REVOKE EXECUTE ON FUNCTION nearby_places(DOUBLE PRECISION, DOUBLE PRECISION, INTEGER) FROM PUBLIC;

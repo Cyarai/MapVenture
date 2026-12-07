@@ -1,0 +1,59 @@
+{
+  "expo": {
+    "name": "Mapventure",
+    "slug": "mapventure",
+    "version": "0.1.0",
+    "scheme": "mapventure",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "icon": "./assets/icon.png",
+    "splash": {
+      "image": "./assets/splash.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#ECE8DC"
+    },
+    "ios": {
+      "bundleIdentifier": "com.mapventure.app",
+      "supportsTablet": false,
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "package": "com.mapventure.app",
+      "allowBackup": false,
+      "permissions": [
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.CAMERA"
+      ],
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.SYSTEM_ALERT_WINDOW"
+      ],
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/icon.png",
+        "backgroundColor": "#ECE8DC"
+      }
+    },
+    "plugins": [
+      "@maplibre/maplibre-react-native",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Mapventure uses your location to place your snaps on the map and to show what is near you."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Mapventure uses the camera so you can take photos that are saved on your map.",
+          "photosPermission": "Mapventure reads photos you choose so they can be added to your map.",
+          "microphonePermission": false
+        }
+      ]
+    ]
+  }
+}

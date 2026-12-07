@@ -23,6 +23,7 @@ export interface MapViewHandle {
   resetNorth(): void;
   setMapStyle(style: 'map' | 'satellite'): void;
   syncSnaps(snaps: Snap[]): void;
+  highlightSnap(id: string | null): void;
   syncPlaces(
     places: NearbyPlaces | null,
     filter: PlaceFilter,
@@ -151,13 +152,16 @@ export default function MapView({
   const pinRef = useRef<maplibregl.Marker | null>(null);
   const panelVisibleRef = useRef(true);
   const onPinDropRef = useRef(onPinDrop);
-  onPinDropRef.current = onPinDrop;
   const onSnapClickRef = useRef(onSnapClick);
-  onSnapClickRef.current = onSnapClick;
   const onPlaceSelectRef = useRef(onPlaceSelect);
-  onPlaceSelectRef.current = onPlaceSelect;
   const onBearingChangeRef = useRef(onBearingChange);
-  onBearingChangeRef.current = onBearingChange;
+  // Keep the latest callbacks available to map event handlers.
+  useEffect(() => {
+    onPinDropRef.current = onPinDrop;
+    onSnapClickRef.current = onSnapClick;
+    onPlaceSelectRef.current = onPlaceSelect;
+    onBearingChangeRef.current = onBearingChange;
+  });
   const snapMarkersRef = useRef<Map<string, SnapEntry>>(new Map());
   const placeMarkersRef = useRef<Map<string, PlaceEntry>>(new Map());
 
@@ -400,6 +404,14 @@ export default function MapView({
             .addTo(map);
 
           current.set(key, { marker, button, category, place });
+        });
+      },
+
+      highlightSnap(id) {
+        snapMarkersRef.current.forEach((entry, entryId) => {
+          const el = entry.marker.getElement();
+          el.classList.toggle('is-current', entryId === id);
+          el.style.zIndex = entryId === id ? '5' : '';
         });
       },
 
